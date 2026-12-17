@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 from statistics import median
 
@@ -5,7 +6,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from markupsafe import Markup, escape
 from sqlalchemy import func
 
-from . import workflow
+from . import demo_seed, workflow
 from .auth import require_role
 from .checker.compare import caught_before, compare_versions
 from .checker.verify import find_span
@@ -13,6 +14,7 @@ from .marketer import problem
 from .models import DISPLAY_TZ, Check, Flag, Review, Submission, Version, db, now
 from .workflow import WorkflowError, is_missing, review_state
 
+log = logging.getLogger(__name__)
 bp = Blueprint("reviewer", __name__)
 # Oldest first. updated_at is the submit time: nothing else writes an in-review row.
 WAITING = db.select(Submission).where(Submission.status == "in_review").order_by(Submission.updated_at)
@@ -41,13 +43,43 @@ def throughput():
     }
 
 
+def recently_decided(limit=8):
+    """The most recently decided ads, each with every decided version, latest decision first."""
+    latest = func.max(Review.decided_at)
+    ids = db.session.scalars(
+        db.select(Version.submission_id).join(Review, Review.version_id == Version.id)
+        .group_by(Version.submission_id).order_by(latest.desc()).limit(limit)
+    ).all()
+    groups = {i: [] for i in ids}
+    for r in db.session.scalars(db.select(Review).join(Version).where(Version.submission_id.in_(ids))
+                                .order_by(Review.decided_at.desc())):
+        groups[r.version.submission_id].append(r)
+    return list(groups.values())
+
+
 @bp.get("/queue")
 @require_role("reviewer")
 def queue():
     waiting = db.session.scalars(WAITING).all()
-    decided = db.session.scalars(db.select(Review).order_by(Review.decided_at.desc()).limit(10)).all()
     return render_template("reviewer/queue.html", rows=[(s, review_state(s)) for s in waiting],
-                           decided=decided, stats=throughput())
+                           decided=recently_decided(), stats=throughput())
+
+
+@bp.post("/demo/load")
+@require_role("marketer", "reviewer")
+def demo_load():
+    """Adds fresh demo ads; never deletes. CSRF-protected like every POST."""
+    try:
+        made = demo_seed.load_fresh()
+    except demo_seed.DemoRefused as e:
+        flash(str(e), "error")
+    except Exception:
+        db.session.rollback()
+        log.exception("demo load failed")
+        flash("We couldn't load the demo ads. Try again in a minute.", "error")
+    else:
+        flash(f"Loaded {len(made)} fresh demo ads.")
+    return redirect(url_for(".queue") if g.user.role == "reviewer" else url_for("marketer.home"))
 
 
 def highlight(text, spans):

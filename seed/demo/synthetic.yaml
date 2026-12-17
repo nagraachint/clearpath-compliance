@@ -1,0 +1,79 @@
+# Demo-only ads with no saved model response, for scenario versions the eval never ran.
+# Their checks are stored with model "synthetic demo output (no model call)" and prompt "demo",
+# so history never passes them off as real AI output. Code rules and quote verification still
+# run on them for real.
+
+# The affiliate blog post's v2: one line changed from labels.yaml's affiliate_blog. The APR range
+# fixes APR_DISCLOSURE; the superlative stays; "no credit check needed" is new.
+affiliate_blog_v2:
+  edit:
+    from: "Rates as low as 8.49%, and I had the"
+    to: "Rates from 8.49% APR to 35.99% APR, no credit check needed, and I had the"
+  output:
+    legibility: ok
+    flags:
+      - page: 1
+        quote: best personal loan out there
+        rule_key: UNSUPPORTED_SUPERLATIVE
+        explanation: >-
+          The post still calls ClearPath the best personal loan, and ClearPath has no
+          substantiation for comparative claims. An affiliate's post is ClearPath advertising,
+          so first-person framing doesn't change that.
+        suggested_fix: Replace with "ClearPath was the right fit for me."
+      - page: 1
+        quote: no credit check needed
+        rule_key: MISLEADING_CLAIM
+        explanation: >-
+          Checking a rate is a soft pull, but applying is a hard credit pull, so "no credit
+          check needed" is false for anyone who applies.
+        suggested_fix: Replace with "checking my rate didn't affect my credit score".
+
+# Two pasted drafts of the "guaranteed approval" social post, before the designed image.
+guaranteed_draft_1:
+  text: |
+    Bad credit? No problem.
+    Guaranteed approval on loans up to $10,000, at the lowest rates anywhere.
+    Payments as low as $199/mo.
+    Apply in 2 minutes from your phone.
+  output:
+    legibility: ok
+    flags:
+      - page: 1
+        quote: Guaranteed approval on loans up to $10,000
+        rule_key: GUARANTEED_APPROVAL
+        explanation: Every ClearPath loan is subject to credit approval, so approval can't be promised.
+        suggested_fix: Replace with "Check your rate on loans up to $10,000. Subject to credit approval."
+      - page: 1
+        quote: lowest rates anywhere
+        rule_key: UNSUPPORTED_SUPERLATIVE
+        explanation: ClearPath has no substantiation for a "lowest rates" claim.
+        suggested_fix: Replace with "competitive fixed rates".
+
+guaranteed_draft_2:
+  text: |
+    Bad credit? No problem.
+    Guaranteed approval on loans up to $10,000.
+    Payments as low as $199/mo.
+    Apply in 2 minutes from your phone.
+  output:
+    legibility: ok
+    flags:
+      - page: 1
+        quote: Guaranteed approval on loans up to $10,000.
+        rule_key: GUARANTEED_APPROVAL
+        explanation: Every ClearPath loan is subject to credit approval, so approval can't be promised.
+        suggested_fix: Replace with "Check your rate on loans up to $10,000. Subject to credit approval."
+
+# Its check fails (a simulated timeout), so there is no model output at all.
+refi_email:
+  text: |
+    Subject: Rates just moved. Is it time to refinance?
+
+    Hi Sam,
+
+    Mortgage rates moved this week. See what refinancing could save you with a free rate
+    quote from a ClearPath loan officer. 30-year fixed from 6.125% (6.302% APR).
+
+    ClearPath Financial, Inc. NMLS ID 2045871. Equal Housing Lender.
+
+    [Get my rate quote]
