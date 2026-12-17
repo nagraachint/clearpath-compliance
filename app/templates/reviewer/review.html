@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% from "reviewer/_decision.html" import status, buttons %}
+{% block body_class %}review-page{% endblock %}
+{% block content %}
+{% set check = state.check %}
+{% set has_file = version.content_type != 'text' %}
+<hgroup>
+  <h1>{{ sub.title }}</h1>
+  <p>{{ sub.product | label }} · {{ sub.channel | label }}{% if sub.affiliate_partner %} · {{ sub.affiliate_partner }}{% endif %}
+    · v{{ version.number }}{% if version.number > 1 %}, resubmitted{% endif %}
+    · {{ sub.author.name }}
+    · {% if deciding %}waiting {{ version.submitted_at | since }}{% else %}<span class="status status-{{ sub.status }}">{{ sub.status | label }}</span>{% endif %}
+    · <a href="{{ url_for('marketer.history', sub_id=sub.id) }}">History</a></p>
+</hgroup>
+
+{% if not state.checked %}
+<p class="notice error">AI check failed. {{ 'Review the original file manually.' if has_file else 'Check the ad against the rules yourself.' }}</p>
+{% elif check.legibility == 'partly_illegible' %}
+<p class="notice">Parts of this file were hard to read. Check the original.</p>
+{% endif %}
+{% if asked and asked.comment %}
+<p class="notice">You asked: “{{ asked.comment }}”</p>
+{% endif %}
+
+{% if decision %}
+<article class="decision-made">
+  <strong>{{ decision.decision | label }}</strong> by {{ decision.reviewer.name }} · {{ decision.decided_at | when }}
+  {% if decision.comment %}<p>{{ decision.comment }}</p>{% endif %}
+</article>
+{% endif %}
+
+<div class="review-grid">
+  <section class="ad-column">
+    {% if has_file %}
+    <div role="tablist" class="tabs">
+      <button type="button" role="tab" aria-controls="tab-text" aria-selected="{{ 'true' if pages else 'false' }}">Ad text</button>
+      <button type="button" role="tab" aria-controls="tab-file" aria-selected="{{ 'false' if pages else 'true' }}">Original file</button>
+    </div>
+    {% endif %}
+    <div id="tab-text" role="tabpanel" {% if has_file and not pages %}hidden{% endif %}>
+      {% if pages and check.text_source == 'ai_transcription' %}
+      <p><small class="warn">AI transcription. Check it against the original file.</small></p>
+      {% endif %}
+      {% for page, text in pages %}
+      {% if pages | length > 1 %}<h3 class="page-head">Page {{ page }}</h3>{% endif %}
+      <div class="ad-text">{{ text }}</div>
+      {% else %}
+      <p>No transcription: the AI check didn't finish. Read the original file.</p>
+      {% endfor %}
+    </div>
+    {% if has_file %}
+    <div id="tab-file" role="tabpanel" {% if pages %}hidden{% endif %}>
+      {% if version.content_type == 'image' %}
+      <img class="original" src="{{ url_for('marketer.file', version_id=version.id) }}" alt="The submitted ad">
+      {% else %}
+      <object class="original pdf" data="{{ url_for('marketer.file', version_id=version.id) }}" type="application/pdf">
+        <p><a href="{{ url_for('marketer.file', version_id=version.id) }}" target="_blank">Open the PDF</a></p>
+      </object>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  <aside class="flag-column">
+    <div class="flag-list">
+    {% if state.checked and not state.flags %}
+    <p class="notice">The AI found no issues. Read the ad before approving.</p>
+    {% elif check and not state.checked %}
+    <h2>Rules to check</h2>
+    <ul class="rule-list">
+      {% for rv in check.rule_versions | sort(attribute='rule.name') %}<li title="{{ rv.citation }}">{{ rv.rule.name }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    {% for title, items in groups if items %}
+    <h2>{{ title }}</h2>
+    {% for n, flag in items %}
+    <article class="flag severity-{{ flag.rule_version.severity }}" id="flag-{{ n }}">
+      {% include "_flag_body.html" %}
+      {% if flag.marketer_note %}<p class="marketer-note"><small>Marketer's note:</small> {{ flag.marketer_note }}</p>{% endif %}
+      {% if deciding %}
+      <form class="decide" data-save autocomplete="off"
+        hx-post="{{ url_for('reviewer.flag_decision', flag_id=flag.id) }}"
+        hx-trigger="change, input delay:800ms from:find textarea" hx-target="#saved-{{ flag.id }}">
+        <div class="choices" role="radiogroup" aria-label="Your call on flag {{ n }}">
+          <label><input type="radio" name="decision" value="real_issue" {% if flag.reviewer_decision == 'real_issue' %}checked{% endif %}> Real issue</label>
+          <label><input type="radio" name="decision" value="not_an_issue" {% if flag.reviewer_decision == 'not_an_issue' %}checked{% endif %}> Not an issue</label>
+          <span id="saved-{{ flag.id }}" aria-live="polite"></span>
+        </div>
+        <label>Why? <small>(optional)</small>
+          <textarea name="note" rows="1" maxlength="2000">{{ flag.reviewer_note or '' }}</textarea>
+        </label>
+      </form>
+      {% elif flag.reviewer_decision %}
+      <p class="reviewer-call"><strong>{{ flag.reviewer_decision | label }}</strong>{% if flag.reviewer_note %}: {{ flag.reviewer_note }}{% endif %}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+    {% endfor %}
+    </div>
+
+    {% if deciding %}
+    <section id="decision-panel" class="decision-panel"
+      data-waits-for-saves="A flag decision didn't save, so the ad wasn't decided. Refresh the page and check your calls.">
+      <form method="post" action="{{ url_for('reviewer.decide', sub_id=sub.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="version_id" value="{{ version.id }}">
+        {{ status(state, error=error) }}
+        <textarea name="comment" rows="2" maxlength="4000" aria-label="Comment for the marketer"
+          placeholder="Comment for the marketer (needed to request changes or reject)">{{ comment }}</textarea>
+        {{ buttons(state) }}
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

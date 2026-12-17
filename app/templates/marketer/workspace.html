@@ -7,7 +7,8 @@
 <hgroup>
   <h1>{{ sub.title }}</h1>
   <p>{{ sub.product | label }} · {{ sub.channel | label }}{% if sub.affiliate_partner %} · {{ sub.affiliate_partner }}{% endif %}
-    · <span class="status status-{{ sub.status }}">{{ sub.status | label }}</span></p>
+    · <span class="status status-{{ sub.status }}">{{ sub.status | label }}</span>
+    · <a href="{{ url_for('marketer.history', sub_id=sub.id) }}">History</a></p>
 </hgroup>
 
 {% if not editable %}{% include "marketer/_submit_panel.html" %}{% endif %}
@@ -49,27 +50,13 @@
     <p><strong>No issues found.</strong> Compliance still reviews every ad.</p>
     {% endif %}
     {% for flag in state.flags %}
-    {% set rv = flag.rule_version %}
-    <article class="flag severity-{{ rv.severity }}">
-      <header>
-        <strong>{{ loop.index }}. {{ rv.rule.name }}</strong>
-        <span class="status">{{ rv.severity | label }} severity{% if flag.page and version.page_count and version.page_count > 1 %} · page {{ flag.page }}{% endif %}</span>
-      </header>
-      {% if flag.quote %}
-      <blockquote>{{ flag.quote }}</blockquote>
-      {% if not flag.quote_verified %}<p><small class="warn">Quote not verified: check the original file.</small></p>{% endif %}
-      {% elif rv.kind == 'code' %}
-      <p><small class="warn">Missing from the ad.</small></p>
-      {% else %}
-      <p><small class="warn">Visual issue: check the original file.</small></p>
-      {% endif %}
-      <p>{{ flag.explanation }}</p>
-      {% if flag.suggested_fix %}<p><small><strong>Suggested fix:</strong> {{ flag.suggested_fix }}</small></p>{% endif %}
+    <article class="flag severity-{{ flag.rule_version.severity }}">
+      {% with n = loop.index %}{% include "_flag_body.html" %}{% endwith %}
 
       {% if open_draft %}
       <label>Explain why it's OK <span id="saved-{{ flag.id }}"></span>
         <textarea name="note" rows="2" maxlength="2000" placeholder="Why is this OK? The reviewer sees this."
-          data-saved="{{ flag.marketer_note or '' }}"
+          data-save autocomplete="off"
           hx-post="{{ url_for('marketer.note', flag_id=flag.id) }}"
           hx-trigger="input changed delay:800ms, change" hx-target="#saved-{{ flag.id }}">{{ flag.marketer_note or '' }}</textarea>
       </label>

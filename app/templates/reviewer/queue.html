@@ -1,12 +1,59 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Review queue</h1>
-{% for s in waiting %}
-<article>
-  <strong>{{ s.title }}</strong>
-  <small>{{ s.product | label }} · {{ s.channel | label }}</small>
-</article>
+<div class="title-row">
+  <h1>Review queue</h1>
+  {% if rows %}<a role="button" href="{{ url_for('reviewer.review', sub_id=rows[0][0].id) }}">Start reviewing</a>{% endif %}
+</div>
+
+<section class="stats" aria-label="Throughput">
+  <div><strong>{{ stats.waiting }}</strong><small>waiting</small></div>
+  <div><strong>{{ stats.decided_today }}</strong><small>decided today</small></div>
+  <div><strong>{{ stats.median_wait | duration if stats.median_wait else '–' }}</strong><small>median time to a decision, last 7 days</small></div>
+  <div><strong>{{ stats.caught }}</strong><small>issues caught before submission, last 7 days</small></div>
+</section>
+<p class="stats-note"><small>Includes seeded demo data.</small></p>
+
+{% if rows %}
+<table>
+  <thead><tr><th>Ad</th><th>Waiting</th><th>Flags</th></tr></thead>
+  <tbody>
+  {% for sub, state in rows %}
+  <tr>
+    <td>
+      <a href="{{ url_for('reviewer.review', sub_id=sub.id) }}"><strong>{{ sub.title }}</strong></a><br>
+      <small>{{ sub.product | label }} · {{ sub.channel | label }} · {{ sub.author.name }}</small>
+      {% if state.version.number > 1 %}<span class="badge">Resubmission</span>{% endif %}
+      {% if not state.checked %}<span class="badge badge-warn">Manual review</span>{% endif %}
+    </td>
+    <td>{{ state.version.submitted_at | since }}</td>
+    <td>
+      {% if state.flags %}{{ state.flags | length }}
+        <span class="status severity-{{ state.severity }}">{{ state.severity | label }}</span>
+      {% elif state.checked %}None{% else %}–{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
 {% else %}
-<p>Nothing waiting for review.</p>
-{% endfor %}
+<p class="notice">Nothing waiting for review.</p>
+{% endif %}
+
+{% if decided %}
+<h2>Recently decided</h2>
+<table>
+  <thead><tr><th>Ad</th><th>Decision</th><th>Reviewer</th><th>Decided</th></tr></thead>
+  <tbody>
+  {% for r in decided %}
+  <tr>
+    <td><a href="{{ url_for('reviewer.review', sub_id=r.version.submission_id) }}">{{ r.version.submission.title }}</a>
+      <small>v{{ r.version.number }}</small></td>
+    <td><span class="status status-{{ r.decision }}">{{ r.decision | label }}</span></td>
+    <td>{{ r.reviewer.name }}</td>
+    <td>{{ r.decided_at | when }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
 {% endblock %}

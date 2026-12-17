@@ -5,7 +5,7 @@ from flask import Flask, flash, redirect, request, url_for
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFError, CSRFProtect
 
-from .models import DISPLAY_TZ, db
+from .models import DISPLAY_TZ, db, now
 
 migrate = Migrate()
 csrf = CSRFProtect()
@@ -57,6 +57,23 @@ def create_app():
     @app.template_filter("label")
     def label(value):
         return str(value or "").replace("_", " ").capitalize()
+
+    @app.template_filter("duration")
+    def duration(delta):
+        minutes = int(delta.total_seconds() // 60)
+        if minutes < 60:
+            return f"{max(minutes, 1)} min"
+        if minutes < 48 * 60:
+            return f"{minutes // 60} h"
+        return f"{minutes // (24 * 60)} days"
+
+    @app.template_filter("since")
+    def since(value):
+        return duration(now() - value)
+
+    # The one definition of "missing element", for the label and the reviewer's grouping.
+    from .workflow import is_missing
+    app.jinja_env.tests["missing"] = is_missing
 
     @app.template_filter("when")
     def when(value):

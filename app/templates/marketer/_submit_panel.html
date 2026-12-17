@@ -1,4 +1,5 @@
-<article id="submit-panel" class="submit-panel" {% if oob %}hx-swap-oob="true"{% endif %}>
+<article id="submit-panel" class="submit-panel" {% if oob %}hx-swap-oob="true"{% endif %}
+  data-waits-for-saves="A note didn't save, so the ad wasn't submitted. Refresh the page and check your notes.">
   {% if sub.status == 'in_review' %}
   <p><strong>Submitted.</strong> Compliance is reviewing this ad.</p>
   {% elif sub.status in ('approved', 'rejected') %}

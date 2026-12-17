@@ -34,12 +34,13 @@ def expire_stale():
         update(Check)
         .where(Check.status == "running", Check.started_at < now() - STALE_AFTER)
         .values(status="failed", error_code="stale", error="No result after 3 minutes", finished_at=now())
-        .returning(Check.version_id, Check.triggered_by)
+        .returning(Check.id, Check.version_id, Check.triggered_by)
     ).all()
-    for version_id, user_id in expired:
+    for check_id, version_id, user_id in expired:
         db.session.add(Event(
             submission_id=db.session.get(Version, version_id).submission_id, version_id=version_id,
-            actor_id=user_id, action="check_failed", details={"flags": 0, "error_code": "stale"},
+            actor_id=user_id, action="check_failed",
+            details={"check_id": str(check_id), "flags": 0, "error_code": "stale"},
         ))
     if expired:
         db.session.commit()
@@ -159,6 +160,6 @@ def _finish(job, outcome):
     db.session.add(Event(
         submission_id=job["submission_id"], version_id=job["version_id"], actor_id=job["user_id"],
         action="check_" + outcome["status"],
-        details={"flags": len(flags), "error_code": outcome.get("error_code")},
+        details={"check_id": str(job["check_id"]), "flags": len(flags), "error_code": outcome.get("error_code")},
     ))
     db.session.commit()

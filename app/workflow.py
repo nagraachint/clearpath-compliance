@@ -4,13 +4,17 @@ import uuid
 from dataclasses import dataclass, field
 
 from sqlalchemy import func, update
+from sqlalchemy.exc import IntegrityError
 
 from . import files
 from .checker.verify import find_span
-from .models import CHANNELS, PRODUCTS, Check, Event, Submission, Version, db, now
+from .models import (CHANNELS, FLAG_DECISIONS, PRODUCTS, REVIEW_DECISIONS, SEVERITIES, Check, Event, Review,
+                     Submission, Version, db, now)
 
 log = logging.getLogger(__name__)
 EDITABLE = ("draft", "changes_requested")
+DECIDED = "Someone already decided this ad. Refresh to see it."
+DECIDED_AS = {"approved": "Approved", "changes_requested": "Requested changes on", "rejected": "Rejected"}
 
 
 class WorkflowError(Exception):
@@ -41,14 +45,19 @@ def live_check(version):
     return done[0] if done else (version.checks[-1] if version.checks else None)
 
 
+def is_missing(flag):
+    """A code rule found a required element missing: there's nothing in the ad to quote."""
+    return flag.source == "code" and not flag.quote
+
+
 def ordered_flags(check):
-    """Code flags first, then in the ad's reading order. Rows have no insert order, so without
-    a full key the numbering would change between page loads."""
+    """Quoted flags in the ad's reading order, then visual issues, then missing elements. Rows
+    have no insert order, so without a full key the numbering would change between page loads."""
     texts = {p["page"]: p["text"] for p in check.extracted_pages or []}
 
     def key(f):
         span = find_span(texts.get(f.page, ""), f.quote) if f.quote else None
-        return (f.source != "code", f.page or 0, span[0] if span else 0, str(f.id))
+        return (is_missing(f), not f.quote, f.page or 0, span[0] if span else 0, str(f.id))
     return sorted(check.flags, key=key)
 
 
@@ -78,7 +87,10 @@ def draft_state(sub):
 
 
 def lock_submission(sub_id):
-    # populate_existing: re-read the row after the lock, not the copy loaded earlier in the request.
+    # Everything read before the lock (flags, checks, versions) may be stale: expire it all so the
+    # guards after this run on what's committed now, not the copies loaded earlier in the request.
+    db.session.flush()
+    db.session.expire_all()
     return db.session.scalars(
         db.select(Submission).where(Submission.id == sub_id).with_for_update()
         .execution_options(populate_existing=True)
@@ -185,4 +197,107 @@ def submit(sub, user):
         db.session.rollback()
         raise WorkflowError("This ad was already submitted. Refresh to see its status.", 409)
     _log(sub, user, "submitted", state.version, number=number, check_status=state.check.status)
+    db.session.commit()
+
+
+# ─── Reviewer ──────────────────────────────────────────────────────────────────────────────────
+def latest_submitted(sub):
+    return max((v for v in sub.versions if v.number is not None), key=lambda v: v.number, default=None)
+
+
+@dataclass
+class ReviewState:
+    """The submitted version a reviewer decides on, and what Approve still needs."""
+    version: Version
+    check: Check | None = None
+    flags: list = field(default_factory=list)
+
+    @property
+    def checked(self):
+        """A submitted version's check is done or failed; failed means review by hand."""
+        return self.check is not None and self.check.status == "done"
+
+    @property
+    def decided(self):
+        return sum(1 for f in self.flags if f.reviewer_decision)
+
+    @property
+    def real_issues(self):
+        return sum(1 for f in self.flags if f.reviewer_decision == "real_issue")
+
+    @property
+    def severity(self):
+        """The highest severity among the flags, or None."""
+        found = {f.rule_version.severity for f in self.flags}
+        return next((s for s in SEVERITIES if s in found), None)
+
+    @property
+    def approve_blocker(self):
+        if self.real_issues:
+            return ("Change the real issue to not an issue, or request changes." if self.real_issues == 1 else
+                    "Change the real issues to not an issue, or request changes.")
+        if self.decided < len(self.flags):
+            return "Decide every flag before approving."
+        return None
+
+
+def review_state(sub):
+    version = latest_submitted(sub)
+    if version is None:
+        return None
+    state = ReviewState(version)
+    state.check = live_check(version)
+    if state.checked:
+        state.flags = ordered_flags(state.check)
+    return state
+
+
+def decide_flag(flag, user, decision, note):
+    """Saves a reviewer's call on one flag. decision None keeps the current one (a note-only save)."""
+    note = (note or "").strip()[:2000] or None
+    if decision is not None and decision not in FLAG_DECISIONS:
+        raise WorkflowError("Pick real issue or not an issue.")
+    decision = decision or flag.reviewer_decision
+    if (flag.reviewer_decision, flag.reviewer_note) == (decision, note):
+        return  # an autosave of what's already saved
+    version = flag.check.version
+    sub = lock_submission(version.submission_id)
+    current = latest_submitted(sub)
+    if sub.status != "in_review" or current is None or current.id != version.id:
+        raise WorkflowError(DECIDED, 409)
+    flag.reviewer_decision, flag.reviewer_note = decision, note
+    flag.reviewed_by, flag.reviewed_at = user.id, now()
+    _log(sub, user, "flag_decision", version, flag_id=str(flag.id), decision=decision, note=note)
+    db.session.commit()
+
+
+def decide(sub, user, version_id, decision, comment):
+    """Approve, request changes or reject the version the reviewer was looking at."""
+    comment = (comment or "").strip()[:4000] or None
+    if decision not in REVIEW_DECISIONS:
+        raise WorkflowError("Pick approve, request changes or reject.")
+    sub = lock_submission(sub.id)
+    state = review_state(sub)
+    if sub.status != "in_review" or state is None or str(state.version.id) != str(version_id):
+        raise WorkflowError(DECIDED, 409)
+    if decision != "approved" and not comment:
+        raise WorkflowError("Add a comment so the marketer knows what to change." if decision == "changes_requested"
+                            else "Add a comment so the marketer knows why it was rejected.")
+    if decision == "approved" and state.approve_blocker:
+        raise WorkflowError(state.approve_blocker)
+    db.session.add(Review(version_id=state.version.id, reviewer_id=user.id, decision=decision, comment=comment))
+    try:
+        db.session.flush()
+    except IntegrityError:  # one decision per version: another reviewer's landed first
+        db.session.rollback()
+        raise WorkflowError(DECIDED, 409)
+    moved = db.session.execute(
+        update(Submission)
+        .where(Submission.id == sub.id, Submission.status == "in_review")
+        .values(status=decision, updated_at=now())
+    ).rowcount
+    if not moved:
+        db.session.rollback()
+        raise WorkflowError(DECIDED, 409)
+    _log(sub, user, "decided", state.version, decision=decision, number=state.version.number, comment=comment)
     db.session.commit()

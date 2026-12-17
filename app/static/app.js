@@ -23,58 +23,98 @@ document.addEventListener("submit", (e) => {
   if (message) message.hidden = false;
 });
 
-// Submit waits until every note box matches what the server last saved, and won't go while a
-// note failed to save. A save started mid-edit can finish while a newer one is still queued,
-// so "nothing in flight" alone isn't enough.
-const NOTE_NOT_SAVED = "A note didn't save, so the ad wasn't submitted. Refresh the page and check your notes.";
-const savingNotes = new Set();
-const failedNotes = new Set();
-let submitWaiting = false;
+// A panel's submit (marketer Submit, reviewer decision) waits until every autosaved field
+// ([data-save]) matches what the server last saved, and won't go while a save failed: a save
+// started mid-edit can finish while a newer one is still queued, so "nothing in flight" isn't
+// enough. The panel's data-waits-for-saves holds the message for a failed save.
+const saving = new Set();
+const failed = new Set();
+let held = null; // {panel, value}: the submit waiting for saves, and which button sent it
 
-const unsavedNotes = () => [...document.querySelectorAll("textarea[name=note]")]
-  .filter((t) => t.value.trim() !== (t.dataset.saved || "").trim());
+// Fields with data-save set autocomplete="off": otherwise Firefox restores typed text on reload
+// and the snapshot below records unsaved text as saved.
+const valueOf = (el) => (el.tagName === "FORM" ? new URLSearchParams(new FormData(el)).toString() : el.value);
+const unsaved = () => [...document.querySelectorAll("[data-save]")].filter((el) => valueOf(el) !== el.dataset.saved);
+const saveAll = () => unsaved().forEach((el) => htmx.trigger(el, "change"));
+document.querySelectorAll("[data-save]").forEach((el) => { el.dataset.saved = valueOf(el); });
 
 document.addEventListener("htmx:beforeRequest", (e) => {
-  if (e.target.name !== "note") return;
-  savingNotes.add(e.target);
-  e.target.dataset.sending = e.target.value;
+  const el = e.detail.elt;
+  if (!el.matches("[data-save]")) return;
+  saving.add(el);
+  el.dataset.sending = valueOf(el);
 });
 
 document.addEventListener("htmx:afterRequest", (e) => {
-  const note = e.target;
-  if (note.name !== "note") return;
-  savingNotes.delete(note);
+  const el = e.detail.elt;
+  if (!el.matches("[data-save]")) return;
+  saving.delete(el);
   if (e.detail.successful) {
-    note.dataset.saved = note.dataset.sending;
-    failedNotes.delete(note);
+    el.dataset.saved = el.dataset.sending;
+    failed.delete(el);
   } else {
-    failedNotes.add(note);
+    failed.add(el);
   }
-  if (!submitWaiting || savingNotes.size) return;
-  if (failedNotes.size) {
-    submitWaiting = false;
-    showError(NOTE_NOT_SAVED);
-  } else if (unsavedNotes().length) {
-    unsavedNotes().forEach((t) => htmx.trigger(t, "change"));
+  if (!held || saving.size) return;
+  const panel = document.getElementById(held.panel);
+  if (!panel) {
+    held = null;
+  } else if (failed.size) {
+    held = null;
+    showError(panel.dataset.waitsForSaves);
+  } else if (unsaved().length) {
+    saveAll();
   } else {
-    submitWaiting = false;
-    // The save redrew the panel; submit only if its button is still enabled.
-    const form = document.querySelector("#submit-panel form");
-    if (form && !form.querySelector("button:disabled")) form.requestSubmit();
+    // The save redrew the panel's buttons; find the one that was clicked, and submit only if
+    // it's still enabled.
+    const button = [...panel.querySelectorAll("button[type=submit]")].find((b) => b.value === held.value);
+    held = null;
+    if (button && !button.disabled) button.form.requestSubmit(button);
   }
 });
 
 document.addEventListener("submit", (e) => {
-  if (!e.target.closest("#submit-panel")) return;
-  if (failedNotes.size) {
+  const panel = e.target.closest("[data-waits-for-saves]");
+  if (!panel) return;
+  if (panel.dataset.sent) {
     e.preventDefault();
-    showError(NOTE_NOT_SAVED);
-  } else if (savingNotes.size || unsavedNotes().length) {
+    e.stopImmediatePropagation();
+  } else if (failed.size) {
     e.preventDefault();
-    submitWaiting = true;
-    // Leaving the box already started a save; this covers an edit with no save coming.
-    if (!savingNotes.size) unsavedNotes().forEach((t) => htmx.trigger(t, "change"));
+    e.stopImmediatePropagation();
+    showError(panel.dataset.waitsForSaves);
+  } else if (saving.size || unsaved().length) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    held = { panel: panel.id, value: e.submitter?.value ?? "" };
+    // Leaving a box already started a save; this covers an edit with no save coming.
+    if (!saving.size) saveAll();
   }
+});
+
+// Irreversible buttons ask first. After the save gate, so a held submit asks once, when it goes.
+document.addEventListener("submit", (e) => {
+  if (e.submitter?.dataset.confirm && !confirm(e.submitter.dataset.confirm)) e.preventDefault();
+});
+
+// One decision per page: a double click would send a second POST that lands on a 409.
+// Disabling the button instead would drop its value from the form.
+document.addEventListener("submit", (e) => {
+  const panel = e.target.closest("[data-waits-for-saves]");
+  if (panel && !e.defaultPrevented) panel.dataset.sent = "true";
+});
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) document.querySelectorAll("[data-sent]").forEach((el) => delete el.dataset.sent);
+});
+
+// Tabs on the review page.
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest("[role=tab]");
+  if (!tab) return;
+  tab.closest("[role=tablist]").querySelectorAll("[role=tab]").forEach((t) => {
+    t.setAttribute("aria-selected", t === tab);
+    document.getElementById(t.getAttribute("aria-controls")).hidden = t !== tab;
+  });
 });
 
 document.addEventListener("htmx:responseError", (e) => {
