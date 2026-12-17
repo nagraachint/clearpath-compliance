@@ -1,0 +1,44 @@
+{
+  "ad": "affiliate_blog",
+  "product": "personal_loan",
+  "channel": "affiliate",
+  "content_type": "text",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "prompt_sha": "bb4d439583a4",
+  "latency_ms": 4009,
+  "captured_at": "2026-12-17T21:34:12+00:00",
+  "response": {
+    "id": "msg_011Ci81rFuN3qWMpsiFDH6Nw",
+    "container": null,
+    "content": [
+      {
+        "text": "{\"legibility\":\"ok\",\"flags\":[{\"page\":1,\"quote\":\"ClearPath\\nis hands down the best personal loan out there\",\"rule_key\":\"UNSUPPORTED_SUPERLATIVE\",\"explanation\":\"The post calls ClearPath \\\"the best personal loan out there\\\" with no stated source, and ClearPath has no substantiation for comparative claims. The affiliate's personal comparison of \\\"a dozen lenders\\\" doesn't support the superlative.\",\"suggested_fix\":\"Replace with a non-comparative statement, e.g. \\\"ClearPath turned out to be a good fit for me, with competitive rates.\\\"\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "model": "claude-opus-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 2166,
+      "output_tokens": 214,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

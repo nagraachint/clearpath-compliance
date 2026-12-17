@@ -1,0 +1,49 @@
+{
+  "ad": "prequal_email",
+  "product": "personal_loan",
+  "channel": "email",
+  "content_type": "text",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "prompt_sha": "bb4d439583a4",
+  "latency_ms": 9213,
+  "captured_at": "2026-12-17T21:34:12+00:00",
+  "response": {
+    "id": "msg_011Ci81r4RYnqMwMUn9SZ8is",
+    "container": null,
+    "content": [
+      {
+        "signature": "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",
+        "thinking": "I'm checking whether \"Your money is ready\" is a separate problem or the same PREQUAL_AS_APPROVAL issue. It suggests the loan is guaranteed, which matches the rule's example, so I'll fold it into that one flag.\n\nI'm settling on one flag for the pre-approval line, since \"Your money is ready\" reads as the same guaranteed-approval problem the rule's example already covers. I'll quote the pre-approved sentence itself and note the subject line and button as supporting context.\n\n",
+        "type": "thinking"
+      },
+      {
+        "text": "{\"legibility\":\"ok\",\"flags\":[{\"page\":1,\"quote\":\"Good news: you're pre-approved for a ClearPath personal loan of up to $25,000.\",\"rule_key\":\"PREQUAL_AS_APPROVAL\",\"explanation\":\"This presents the customer as already approved for a specific amount, but every ClearPath loan is subject to credit approval and only a soft-pull rate check or prequalification can happen before applying. The same claim appears in the subject line (\\\"Maya, you're pre-approved!\\\"), in \\\"Your money is ready. Click below to claim your funds today.\\\" and in the button \\\"[Claim my $25,000]\\\", which together imply the funds are already approved and waiting.\",\"suggested_fix\":\"Rewrite as \\\"Good news: you may be eligible for a ClearPath personal loan of up to $25,000. See if you prequalify with no impact to your credit score. Loans are subject to credit approval.\\\" Change the subject line to \\\"Maya, see if you prequalify for a personal loan,\\\" replace \\\"Your money is ready. Click below to claim your funds today.\\\" with \\\"Check your rate in minutes,\\\" and change the button to \\\"[Check my rate]\\\".\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "model": "claude-opus-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 2137,
+      "output_tokens": 933,
+      "output_tokens_details": {
+        "thinking_tokens": 539
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

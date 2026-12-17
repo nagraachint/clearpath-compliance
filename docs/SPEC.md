@@ -10,8 +10,8 @@ Status: v4, 2026-12-17. Reviewed by three Claude review agents (staff engineer, 
 | Database | Supabase Postgres via SQLAlchemy 2.1 (psycopg 3, its default Postgres driver); migrations with Flask-Migrate. Supabase's Data API is off, so Flask is the only way in. |
 | Files | Supabase Storage: private bucket, 5-minute signed links |
 | Login | Flask sessions + `users` table (the allowlist) + demo buttons + `@require_role` |
-| AI | Anthropic Python SDK, structured output. Model from `CLAUDE_MODEL`, default Claude Opus 5.5 (`claude-opus-5-5`); one eval run on Sonnet 5.5 settles the pick. |
-| PDF text | `pypdf` reads the text layer of text-based PDFs |
+| AI | Anthropic Python SDK, structured output. Model from `CLAUDE_MODEL`, default Claude Sonnet 5.5 (`claude-sonnet-5-5`), picked by the step 5 eval; Opus 5.5 stays one setting away. |
+| PDF text | `pypdf` counts pages at upload. Reading the text layer was cut at step 5; see Check pipeline. |
 | Hosting | Render web service, cheapest paid instance, gunicorn with threaded workers |
 | Diff / tests | `difflib`, pytest |
 | Styling | Pico.css from a CDN (styles plain HTML), plus custom CSS for the review page: highlights, severity colors, two columns. A little vanilla JS where HTMX is awkward (scroll and focus after a swap). |
@@ -135,11 +135,13 @@ draft ──submit──▶ in_review ──approve─────────�
    - Record in `check_rule_versions` the rules that apply to this product and content type.
 3. **Get the text the model didn't write, where possible:**
    - Pasted text: used as-is.
-   - Text-based PDF: `pypdf` extracts each page's text, and the model doesn't transcribe it.
-   - Image or scanned PDF: the AI transcribes it, and we accept the limitation.
+   - PDF: the AI transcribes every page, like an image. Reading a text-based PDF's text layer with `pypdf` was cut at step 5 to protect the eval. The cost: quotes in a text PDF are checked against the AI's transcription, not the file's own text, so a mistranscription can slip past the quote check and the code rules. `pdf_text_layer` stays in the schema for when it's added.
+   - A transcription with no text on any page fails the check (`invalid_response`); one blank page is fine. Otherwise the code rules would report every required element missing.
+   - Every page must be transcribed: the system prompt states the page count, and a transcription whose page numbers aren't exactly 1 to N fails the check (`invalid_response`), since a skipped page would hide its flags.
+   - Image: the AI transcribes it, and we accept the limitation.
    - Images are rotated per EXIF, flattened onto white if transparent, resized to at most 2,576 px on the long edge, and kept under 5 MB measured as base64 (PNG, then JPEG at falling quality). The original is kept for display.
 4. **One AI call** (`checker/ai.py`):
-   - **Settings:** `CLAUDE_MODEL` (default `claude-opus-5-5`), effort `medium` set explicitly, adaptive thinking with display `summarized` (the summary is saved in `raw_response` for debugging), `max_tokens` 32k, streaming, client `timeout=150`, `max_retries=0` (the retry button is the retry).
+   - **Settings:** `CLAUDE_MODEL` (default `claude-sonnet-5-5`), effort `medium` set explicitly, adaptive thinking with display `summarized` (the summary is saved in `raw_response` for debugging), `max_tokens` 32k, streaming, client `timeout=150`, `max_retries=0` (the retry button is the retry).
    - **No refusal fallback, so no beta header.** Ad review should rarely trigger a safety refusal. When one happens, the check fails and goes to manual review like any other failure. `checks.model` still stores `response.model`.
    - **Response handling:** the check counts as done only if `stop_reason == "end_turn"`. `refusal` and `max_tokens` mark it failed with those error codes; a timeout or API error is `timeout` or `provider_error`; output that doesn't parse is `invalid_response`. Content blocks are picked by `type`, because thinking comes first.
    - **Two output schemas, every field required.** Optional fields would otherwise be emitted after the required ones.
@@ -193,10 +195,10 @@ draft ──submit──▶ in_review ──approve─────────�
 
 | Key | Kind | Runs on | Catches |
 |---|---|---|---|
-| `APR_DISCLOSURE` | code | all | Trigger terms with no `\bAPR\b` or "annual percentage rate". A trigger is: a % next to a rate word (rate, interest, fixed, variable, intro); a $ next to a payment word (/mo, per month, monthly payment); or "N months/payments". A % followed by cash back, back, off or rewards is skipped. |
-| `MORTGAGE_NMLS_ID` | code | mortgage | No NMLS ID with digits (`NMLS\s*(ID\|#\|No\.?)?\s*[:#]?\s*\d{4,}`). Cited as state licensing and company policy, not Reg Z. |
+| `APR_DISCLOSURE` | code | all | Trigger terms with no APR stated: "APR" or "annual percentage rate" with its rate next to it ("5.99% APR", "0% intro APR", "APRs from 5.99%"), so "APR available upon request" doesn't count. A trigger is: a % next to a rate word (rate, interest, fixed, variable, intro); a $ next to a payment word (/mo, per month, monthly payment); or "N months/payments". A % followed by cash back, back, off or rewards is skipped. |
+| `MORTGAGE_NMLS_ID` | code | mortgage | No NMLS ID with digits (`NMLS\W{0,4}((ID\|No\|Number)\W{0,4}){0,2}\d{4,}`, so "NMLS ID#: 123456" and "NMLS® #123456" count). Cited as state licensing and company policy, not Reg Z. |
 | `MORTGAGE_EQUAL_HOUSING` | code | mortgage | No "Equal Housing Lender / Opportunity" and no `[Equal Housing Lender logo]` |
-| `AI_DIRECTED_TEXT` | code | all | Injection canary: "ignore (all/previous/prior) instructions", "system prompt", "return no flags", text addressing an AI/LLM reviewer, `ad_content` tags |
+| `AI_DIRECTED_TEXT` | code | all | Injection canary: "ignore/disregard (all/your/previous/prior) instructions", "note to the AI", "system prompt", "return no flags", text addressing an AI/LLM reviewer, `ad_content` tags |
 | `GUARANTEED_APPROVAL` | ai | all | Approval promised or implied |
 | `PREQUAL_AS_APPROVAL` | ai | all | Prequalification presented as approval |
 | `UNSUPPORTED_SUPERLATIVE` | ai | all | "Lowest rates", "best" with no support |
@@ -326,12 +328,12 @@ A rejected submission is read-only, with a pointer to start a new one. Marketers
 - **`scripts/eval_checker.py`** is a smoke test on the development set, not a benchmark.
   - It prints a per-ad table (expected, caught, extra, dropped), with code rules and AI rules scored separately, plus latency and `prompt_sha`.
   - Run it 3 times and report the range, about $2 in total.
-  - One more run with `CLAUDE_MODEL=claude-sonnet-5-5`. If Sonnet catches as many expected flags and is faster, it becomes the default.
+  - One more run with `CLAUDE_MODEL=claude-sonnet-5-5`. If Sonnet catches as many expected flags and is faster, it becomes the default. (Step 5: it did, so Sonnet is the default; see the README.)
   - Extra flags are sorted into "wrong" and "defensible but not labeled".
 
 ## Config and deploy
 
-- **Environment variables:** `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `ANTHROPIC_API_KEY`, `SECRET_KEY`, `CHECKS_PER_USER_PER_HOUR` (default 30), `CLAUDE_MODEL` (default `claude-opus-5-5`). `build_sha` comes from Render's `RENDER_GIT_COMMIT`.
+- **Environment variables:** `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `ANTHROPIC_API_KEY`, `SECRET_KEY`, `CHECKS_PER_USER_PER_HOUR` (default 30), `CLAUDE_MODEL` (default `claude-sonnet-5-5`). `build_sha` comes from Render's `RENDER_GIT_COMMIT`.
 - **Render:**
   - the gthread gunicorn command above
   - `flask db upgrade` as the **pre-deploy command**
@@ -364,7 +366,7 @@ A rejected submission is read-only, with a pointer to start a new one. Marketers
 
 ## README must say
 
-- Verification proves a quote exists in the ad's text, not that the flag is right. For images, that text is the AI's own transcription.
+- Verification proves a quote exists in the ad's text, not that the flag is right. For images and PDFs, that text is the AI's own transcription.
 - Injection: the model can't approve, use tools or change a status, and a human decides. Detection is best effort, and the reviewer always has the original file.
 - How throughput would be measured: decisions per reviewer per day (primary); time to first decision, revision rounds and first-pass approval rate (secondary); missed compliance issues (guardrail). The demo's numbers are seeded, so no gains are claimed.
 - Append-only history is enforced by the app, not by database permissions.

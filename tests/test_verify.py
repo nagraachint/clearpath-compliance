@@ -474,3 +474,15 @@ def test_verify_no_flags():
     kept, dropped = verify_flags([], PAGES, {})
     assert list(kept) == []
     assert dropped == 0
+
+
+def test_overlapping_quotes_are_two_flags():
+    from app.checker.verify import verify_flags
+    rules = {k: {"id": k, "quote_policy": "required"} for k in ("PREQUAL_AS_APPROVAL", "MISLEADING_CLAIM")}
+    text = "You're pre-approved: your $25,000 is ready, no fees ever."
+    flags = [{"page": 1, "quote": q, "rule_key": k, "explanation": "e", "suggested_fix": "f"}
+             for k, q in (("PREQUAL_AS_APPROVAL", "You're pre-approved: your $25,000 is ready"),
+                          ("MISLEADING_CLAIM", "your $25,000 is ready, no fees ever"))]
+    kept, dropped = verify_flags(flags, [{"page": 1, "text": text}], rules)
+    assert [f["rule_version_id"] for f in kept] == ["PREQUAL_AS_APPROVAL", "MISLEADING_CLAIM"]
+    assert dropped == 0 and all(f["quote_verified"] for f in kept)

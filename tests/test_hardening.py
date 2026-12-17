@@ -93,8 +93,10 @@ def test_quotes_are_checked_against_the_text_the_model_saw(monkeypatch, users, s
 
     check_id = pipeline.run_check(version, users.maya)
 
-    [flag] = session.query(Flag).filter_by(check_id=check_id).all()
+    [flag] = session.query(Flag).filter_by(check_id=check_id, source="ai").all()
     assert flag.quote_verified is True
+    [canary] = session.query(Flag).filter_by(check_id=check_id, source="code").all()
+    assert canary.quote == "<ad_content"  # the code rules still see the raw text
 
 
 # ─── image prep for the model ─────────────────────────────────────────────────────────────────

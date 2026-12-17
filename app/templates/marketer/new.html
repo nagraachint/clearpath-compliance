@@ -8,7 +8,7 @@
   <ul>
     {% for key, s in samples.items() %}
     <li><a href="{{ url_for('marketer.new', sample=key) }}">{{ s.title }}</a>
-      <small>({{ 'image' if s.file else 'text' }})</small></li>
+      <small>({% if not s.file %}text{% elif s.file.endswith('.pdf') %}PDF{% else %}image{% endif %})</small></li>
     {% endfor %}
   </ul>
 </details>

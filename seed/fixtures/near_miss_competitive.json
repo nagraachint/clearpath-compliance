@@ -1,0 +1,44 @@
+{
+  "ad": "near_miss_competitive",
+  "product": "personal_loan",
+  "channel": "search_display",
+  "content_type": "text",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "prompt_sha": "bb4d439583a4",
+  "latency_ms": 1228,
+  "captured_at": "2026-12-17T21:34:12+00:00",
+  "response": {
+    "id": "msg_011Ci81rAebuU3syoRQyFzng",
+    "container": null,
+    "content": [
+      {
+        "text": "{\"legibility\":\"ok\",\"flags\":[]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "model": "claude-opus-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 2093,
+      "output_tokens": 18,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

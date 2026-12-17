@@ -1,0 +1,49 @@
+{
+  "ad": "guaranteed_approval",
+  "product": "personal_loan",
+  "channel": "social",
+  "content_type": "image",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "prompt_sha": "bb4d439583a4",
+  "latency_ms": 8247,
+  "captured_at": "2026-12-17T21:34:12+00:00",
+  "response": {
+    "id": "msg_011Ci81qdJx2WTs9yLs9acjU",
+    "container": null,
+    "content": [
+      {
+        "signature": "CAQS9AkKEAgkGAI4AUIIdGhpbmtpbmcSDNBDq0AzRDr26PTb4BoMcUWyPnf/bZO66I2hIjB1HBOTJFcfl0gBGqpyr3CMChpk71LBleJ5UV2al4vvJ1sfPALyTcIhuRrSpliR7QYqkQk2/Ot+RmcnrGXcR7znVm20/9DqKJXd8JwxHAVQklB8fEFU6rthgvDwPeIheL90tGM4HyapG4qPcPmJRFhwzBLYciilvJylsww1gy9BhCCQPad1pztXzAB2ryd4ybvn3qYRhsWtiA054L0vWkDxi4tFhH16dfSRhW2ongAXlTji5jAwwWKT6dJD+9icepGh6oOyApY0/t5ZJMo13+z1kwpY+NyLMOq5TEVtzAQ+62t/lqLWu+9xmFaAU4BRf+wXw3NPZLwR8eEqWh+x3gCqElxHy5MlgSaXUq+uOWKb5N3DRSA2vku3sbiPKDvGKbWOqdhDrcUD1D+6G17DyBLTm0XXKivnU6NqGMz5wfzjEEfVAYog2wAZsOJC8rqud9ooK3N55aQegtSEwR9F0GU1RZ+tXURWDYAeFmfmJuyrwqw/cEyQI+5sTj9EHTuUckW+bo30A9D5Hypk6Mu9jfr1BHiY76RoypYQc1W8yV2Q11ajWo0hKY+B9AnCrsREAmZ0FGAPhWN6e9dKnpSWYsuDN+Hj4HBZRDQf8wq+PGvU3kt0wwlSI2xamwAEQgdq9f31Do56m92VFZLwI3JyZdc+R3IEoS+G1KW7oFZMDk90udgRYssSnoss4V/bs9xmXRPr7lluVgELF0S39Q2pTT5KNwrPsYHhIB1ZljZ52iXZwFiZphusBg+AaUD2GmBr1Vk0bWpq14xXMu+uOQH534fHe/vKTGdGIeArZOgZzTIAxqH77W2OfoNhPtc0QzVdf1t7GMvUB/Dx65gKt10GybNjRpSUM38JEnHrsz11vZI3aEUAO448jGtd3F17yNWNsy+0L9CqShkaK9azibs24Z6qmy1/Kl2PD8QpdQdcmPyjZ/rkd+QzsBh91qOc7YgLKc1RQ4VaNucwz7le+pos64TsdwuLwmdNi4ulsqOTxYvhKoT4VDd9aTxgQYtvyWXtHKf7WbeAoez/jue/okHZHKka7qTtsKs5E76T9WY1e4NFmnueVT7srR6hkCBwEKu8HCT85wB7atkHXrhQyYxFnb8xO0/vdyKjSID6eu1iTOMp94F0ucjANYrCuGtK/EOJNwTlfDIdizbvmr7iaPwjHlHgb45H8dHrjJz7nI+BdAyCRPB++eFWVeugJ5IzT4GdyZxh1pB+qGHonEoPO8DgmfQxX7ZLDnKweD5+ZbLXokuiJ+WfxZn7Adf4nNajtvuOy3U62sAVHqsxCttJFvtiR5++iy+/MaovhUIt+WENOelNl6yP3TsKrrrUCZotQz2cjYAEkZc337D9CwpK7ta4H7NTDwU8tz9oFpo/o2hA91rmcpMUl91VJLvYYj9eANhj+BtrLpeS41NOPC/8JYdXayvPBop0erwz44VWMUKsiK22UH1tYU5kA6ictvEk0T/9SrD+3kfg46uoeDMg9kM4YYSMV7FPh06u7PUpcZVJ4bpueCpwljqTgSOjNWSHiNpWJ4pEeNhe3hLNpsBijAxQQLXpmGTCWil0XvUOuHt8s/nDuGArHnM7rN1OQ0xvy2wUOJml8FiJQAQ+0uhLvtvwqLVAz0GH1BgB",
+        "thinking": "I'm going through the ad's claims and flagging the ones that promise something. \"Guaranteed approval on loans up to $10,000\" is the clear one. \"Bad credit? No problem\" seems to promise approval too, so I'm leaning toward folding it into the same flag rather than listing it separately. The \"$199/mo\" payment figure is next, and I'm checking whether it comes without any stated terms.\n\nI'm checking the payment line, \"$199/mo,\" next. It doesn't state the loan amount, term, or APR, so it reads as misleading, though I'm not fully certain and will flag it with that caveat. The footer looks like a normal footnote with no key terms.\n\n",
+        "type": "thinking"
+      },
+      {
+        "text": "{\"legibility\":\"ok\",\"pages\":[{\"page\":1,\"text\":\"ClearPath\\nBad credit? No problem.\\nGuaranteed\\napproval on loans\\nup to $10,000.\\nPayments as low as $199/mo.\\nApply in 2 minutes from your phone.\\nApply now\\nClearPath Financial, Inc. Fictional ad for a demo.\"}],\"flags\":[{\"page\":1,\"quote\":\"Guaranteed approval\",\"rule_key\":\"GUARANTEED_APPROVAL\",\"explanation\":\"The headline promises approval, but every ClearPath product is subject to credit approval and nothing guarantees it. The line \\\"Bad credit? No problem.\\\" reinforces the same implied promise.\",\"suggested_fix\":\"Replace the headline with \\\"Check your rate for loans up to $10,000 with no impact to your credit score. Subject to credit approval.\\\" Change \\\"Bad credit? No problem.\\\" to \\\"All credit types welcome to apply.\\\"\"},{\"page\":1,\"quote\":\"Payments as low as $199/mo.\",\"rule_key\":\"MISLEADING_CLAIM\",\"explanation\":\"The ad gives a monthly payment figure without the loan amount, term, APR or qualification criteria behind it, so readers may expect a payment they won't get. It's unclear whether this example is achievable for most borrowers; the reviewer should confirm.\",\"suggested_fix\":\"Add the representative terms next to the figure, e.g. \\\"Payments as low as $199/mo. on a $5,000 loan over 36 months at X.XX% APR for well-qualified borrowers. Subject to credit approval.\\\"\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "model": "claude-opus-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 3857,
+      "output_tokens": 778,
+      "output_tokens_details": {
+        "thinking_tokens": 237
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}
