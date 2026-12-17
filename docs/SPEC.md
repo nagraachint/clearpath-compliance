@@ -245,7 +245,7 @@ draft ──submit──▶ in_review ──approve─────────�
 | `/files/<version_id>` | both | Permission check, then a signed link |
 | `/demo/load` | anyone | Allowed only when no ads are waiting for review. Adds a fresh copy of the seeded queue and marketer drafts from fixtures, but not the past week's decisions, so the throughput strip isn't inflated. Deletes nothing and makes no API calls. A Postgres advisory lock plus a re-check of the empty queue stops a double load. |
 
-Every page's header has a "Switch user" menu and the line "Demo: no real sign-in. Anyone with this link can see what you upload."
+Every page's header has a "Switch user" link and a compact "Shared demo" badge. Both upload forms (new submission and new version) show "This is a shared demo. Anyone with access can view uploaded content. Use fictional data only." The login page is titled "Explore ClearPath" and says "Choose a demo account to explore the review workflow."
 
 **Throughput strip** (top of the queue, from `reviews`, `versions` and `flags`): ads waiting, decided today, median time from submit to decision over the last 7 days, and issues caught before submission over the last 7 days. Seeded numbers are labeled as demo data.
 

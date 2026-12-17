@@ -1,10 +1,15 @@
 {% extends "base.html" %}
 {% block body_class %}narrow{% endblock %}
+{% from "_icons.html" import icon %}
 {% block content %}
 <div class="title-row">
-  <h1>My submissions</h1>
-  <a href="{{ url_for('marketer.new') }}" role="button">New submission</a>
+  <div>
+    <h1>My submissions</h1>
+    <p>Check an ad against the rules, explain or fix each flag, then submit it to compliance.</p>
+  </div>
+  <a href="{{ url_for('marketer.new') }}" role="button">{{ icon('plus', 16) }}New submission</a>
 </div>
+{% if rows %}<div class="sub-list">{% endif %}
 {% for sub, step in rows %}
 <article class="sub-row">
   <div>
@@ -13,7 +18,8 @@
   </div>
   <span class="status status-{{ sub.status }}">{{ step }}</span>
 </article>
+{% if loop.last %}</div>{% endif %}
 {% else %}
-<p>No submissions yet. <a href="{{ url_for('marketer.new') }}">Check your first ad</a>, or <a href="{{ url_for('marketer.new') }}">start from a sample</a>.</p>
+<p class="empty">No submissions yet. <a href="{{ url_for('marketer.new') }}">Check your first ad</a>, or <a href="{{ url_for('marketer.new') }}">start from a sample</a>.</p>
 {% endfor %}
 {% endblock %}

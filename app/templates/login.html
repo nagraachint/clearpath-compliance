@@ -1,17 +1,36 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon, logo, initials %}
+{% block body_class %}login-page{% endblock %}
 {% block content %}
-<h1>Sign in</h1>
-<p>Marketers check their ads against compliance rules before submitting. Compliance reviews them in one queue.</p>
-<p><small>Demo sign-in: pick a user. Real sign-in is a next step.</small></p>
-{% for user in users %}
-<form method="post" action="{{ url_for('auth.login_as') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="user_id" value="{{ user.id }}">
-  <button type="submit" class="{{ 'secondary' if user.role == 'marketer' else '' }}">
-    {{ user.name }}, {{ 'Compliance reviewer' if user.role == 'reviewer' else 'Marketer' }}
-  </button>
-</form>
-{% else %}
-<p>No users yet. Run <code>flask seed</code>.</p>
-{% endfor %}
+{# One line per seeded account, matching what the demo seed gives each of them. #}
+{% set ABOUT = {
+  'Priya': 'Review the queue, compare a resubmission with its earlier version, and decide.',
+  'Maya': 'Revise submissions and respond to compliance feedback.',
+  'Jordan': 'Explore a mortgage mailer PDF, from upload to AI check.',
+} %}
+{% set ABOUT_ROLE = {'reviewer': 'Review ads in the queue and decide.', 'marketer': 'Check an ad and submit it for review.'} %}
+<section class="login-card">
+  {{ logo(40) }}
+  <h1>Explore ClearPath</h1>
+  <p>Marketers check their ads against compliance rules before submitting. Compliance reviews them in one queue.</p>
+  <p class="login-label"><strong>Demo accounts</strong><small>Choose a demo account to explore the review workflow.</small></p>
+  <div class="accounts">
+  {% for user in users %}
+  <form method="post" action="{{ url_for('auth.login_as') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="user_id" value="{{ user.id }}">
+    <button type="submit" class="account">
+      <span class="avatar avatar-lg avatar-{{ user.role }}" aria-hidden="true">{{ initials(user.name) }}</span>
+      <span class="account-text">
+        <span class="account-name">{{ user.name }}, {{ 'Compliance reviewer' if user.role == 'reviewer' else 'Marketer' }}</span>
+        <span class="account-about">{{ ABOUT.get(user.name.split()[0], ABOUT_ROLE[user.role]) }}</span>
+      </span>
+      {{ icon('chevron-right', 18) }}
+    </button>
+  </form>
+  {% else %}
+  <p>No users yet. Run <code>flask seed</code>.</p>
+  {% endfor %}
+  </div>
+</section>
 {% endblock %}

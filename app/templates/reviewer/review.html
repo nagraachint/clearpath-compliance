@@ -1,28 +1,35 @@
 {% extends "base.html" %}
 {% from "reviewer/_decision.html" import status, buttons %}
 {% from "reviewer/_compare.html" import summary, prior, changes_tab, STATUS %}
+{% from "_icons.html" import icon, initials %}
 {% block body_class %}review-page{% endblock %}
 {% block content %}
 {% set check = state.check %}
 {% set has_file = version.content_type != 'text' %}
 {% set default_tab = 'changes' if compared else ('text' if pages or not has_file else 'file') %}
+<div class="review-top">
 <a class="back" href="{{ url_for('reviewer.queue') }}">← Back to queue</a>
-<hgroup>
-  <h1>{{ sub.title }}</h1>
-  <p>{{ sub.product | label }} · {{ sub.channel | label }}{% if sub.affiliate_partner %} · {{ sub.affiliate_partner }}{% endif %}
-    · v{{ version.number }}{% if version.number > 1 %}, resubmitted{% endif %}
-    · {{ sub.author.name }}
-    · {% if deciding %}waiting {{ version.submitted_at | since }}{% elif version.id != current.id %}older version · <a href="{{ url_for('reviewer.review', sub_id=sub.id) }}">Open v{{ current.number }}</a>{% else %}<span class="status status-{{ sub.status }}">{{ sub.status | label }}</span>{% endif %}
-    · <a href="{{ url_for('marketer.history', sub_id=sub.id) }}">History</a></p>
-</hgroup>
+<div class="review-title">
+  <hgroup>
+    <h1>{{ sub.title }}</h1>
+    <p class="meta-line">{{ sub.product | label }} <span class="sep">·</span> {{ sub.channel | label }}{% if sub.affiliate_partner %} <span class="sep">·</span> {{ sub.affiliate_partner }}{% endif %}
+      <span class="sep">·</span> v{{ version.number }}{% if version.number > 1 %}, resubmitted{% endif %}
+      <span class="sep">·</span> {{ sub.author.name }}
+      <span class="sep">·</span> {% if deciding %}waiting {{ version.submitted_at | since }}{% elif version.id != current.id %}older version <span class="sep">·</span> <a href="{{ url_for('reviewer.review', sub_id=sub.id) }}">Open v{{ current.number }}</a>{% else %}<span class="status status-{{ sub.status }}">{{ sub.status | label }}</span>{% endif %}</p>
+  </hgroup>
+  <div class="head-actions">
+    <a href="{{ url_for('marketer.history', sub_id=sub.id) }}">{{ icon('history', 15) }}History</a>
+  </div>
+</div>
 
+<div class="review-notices">
 {% if not state.checked %}
 <p class="notice error">AI check failed. {{ 'Review the original file manually.' if has_file else 'Check the ad against the rules yourself.' }}</p>
 {% elif check.legibility == 'partly_illegible' %}
-<p class="notice">Parts of this file were hard to read. Check the original.</p>
+<p class="notice warn">Parts of this file were hard to read. Check the original.</p>
 {% endif %}
 {% if state.checked and check.dropped_flag_count %}
-<p class="notice">The AI raised {{ check.dropped_flag_count }} more {{ 'finding' if check.dropped_flag_count == 1 else 'findings' }} it couldn't back with a quote from the ad, so {{ 'it was' if check.dropped_flag_count == 1 else 'they were' }} left out. Read the whole ad, not just the flags.</p>
+<p class="notice warn">The AI raised {{ check.dropped_flag_count }} more {{ 'finding' if check.dropped_flag_count == 1 else 'findings' }} it couldn't back with a quote from the ad, so {{ 'it was' if check.dropped_flag_count == 1 else 'they were' }} left out. Read the whole ad, not just the flags.</p>
 {% endif %}
 {% if compared %}
 <p class="notice">{% if asked and asked.comment %}{% set said = asked.comment.strip() %}You asked: “{{ said }}”{{ '' if said[-1:] in ('.', '!', '?') else '.' }} {% endif %}{{ summary(compared) }}</p>
@@ -43,6 +50,8 @@
   {% if decision.comment %}<p>{{ decision.comment }}</p>{% endif %}
 </article>
 {% endif %}
+</div>
+</div>
 
 <div class="review-grid">
   <section class="ad-column">
@@ -83,7 +92,7 @@
   <aside class="flag-column">
     <div class="flag-list">
     {% if state.checked and not state.flags and not check.dropped_flag_count %}
-    <p class="notice">The AI found no issues. Read the ad before approving.</p>
+    <p class="notice ok">The AI found no issues.{% if deciding %} Read the ad before approving.{% endif %}</p>
     {% elif check and not state.checked %}
     <h2>Rules to check</h2>
     <ul class="rule-list">
@@ -99,24 +108,26 @@
       {% if change %}<span class="badge badge-{{ change.status }} change-badge">{{ STATUS[change.status] }}</span>{% endif %}
       {% include "_flag_body.html" %}
       {% if change and change.status == 'still' %}{% for f in change.previous %}{{ prior(f, compared.previous.number) }}{% endfor %}{% endif %}
-      {% if flag.marketer_note %}<p class="marketer-note"><small>Marketer's note:</small> {{ flag.marketer_note }}</p>{% endif %}
+      {% if flag.marketer_note %}<div class="marketer-note"><span class="avatar avatar-sm avatar-marketer" aria-hidden="true">{{ initials(sub.author.name) }}</span><div><small><strong>{{ sub.author.name }}</strong> · Marketer's note:</small> {{ flag.marketer_note }}</div></div>{% endif %}
       {% if deciding %}
       <form class="decide" data-save autocomplete="off"
         hx-post="{{ url_for('reviewer.flag_decision', flag_id=flag.id) }}"
         hx-trigger="change, input delay:800ms from:find textarea" hx-target="#saved-{{ flag.id }}"
         data-overturn-hint="Say in the note why this isn't an issue. It was marked a real issue.">
-        <div class="choices" role="radiogroup" aria-label="Your call on flag {{ n }}">
+        <div class="choices">
+          <div class="segmented" role="radiogroup" aria-label="Your call on flag {{ n }}">
           <label><input type="radio" name="decision" value="real_issue" {% if flag.reviewer_decision == 'real_issue' %}checked{% endif %}> Real issue</label>
           <label><input type="radio" name="decision" value="not_an_issue" {% if flag.reviewer_decision == 'not_an_issue' %}checked{% endif %}> Not an issue</label>
+          </div>
           <span id="saved-{{ flag.id }}" aria-live="polite"></span>
         </div>
-        <label>Why? <small>(optional, unless you're overturning a real issue)</small>
+        <label class="note-label">Why? <small>(optional, unless you're overturning a real issue)</small>
           <textarea name="note" rows="1" maxlength="2000">{{ flag.reviewer_note or '' }}</textarea>
         </label>
         <small class="error note-hint" role="alert"></small>
       </form>
       {% elif flag.reviewer_decision %}
-      <p class="reviewer-call"><strong>{{ flag.reviewer_decision | label }}</strong>{% if flag.reviewer_note %}: {{ flag.reviewer_note }}{% endif %}</p>
+      <p class="reviewer-call call-{{ flag.reviewer_decision }}"><span><small>Reviewer's call</small><strong>{{ flag.reviewer_decision | label }}</strong>{% if flag.reviewer_note %}: {{ flag.reviewer_note }}{% endif %}</span></p>
       {% endif %}
     </article>
     {% endfor %}

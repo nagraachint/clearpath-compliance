@@ -1,28 +1,41 @@
 <!doctype html>
+{% from "_icons.html" import icon, logo, initials %}
 <html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}ClearPath Marketing Review{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>
-  <p class="demo-banner">Demo: no real sign-in. Anyone with this link can see what you upload.</p>
-  <header class="container">
-    <nav>
-      <ul><li><a href="{{ url_for('marketer.home') }}" class="contrast"><strong>ClearPath Marketing Review</strong></a></li></ul>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="{{ url_for('marketer.home') if g.user else url_for('auth.login') }}" aria-label="ClearPath Marketing Review, home">
+        {{ logo() }}<span class="wordmark-name">ClearPath</span><span class="wordmark-product">Marketing Review</span>
+      </a>
       {% if g.user %}
-      <ul>
-        {% if g.user.role == 'reviewer' %}<li><a href="{{ url_for('reviewer.queue') }}"{% if request.endpoint == 'reviewer.queue' %} class="current" aria-current="page"{% endif %}>Queue</a></li>
-        {% else %}<li><a href="{{ url_for('marketer.home') }}"{% if request.endpoint == 'marketer.home' %} class="current" aria-current="page"{% endif %}>My submissions</a></li>{% endif %}
-        <li><small>{{ g.user.name }} ({{ g.user.role }})</small></li>
-        <li><a href="{{ url_for('auth.login') }}">Switch user</a></li>
-      </ul>
+      <nav class="primary-nav" aria-label="Main">
+        {% if g.user.role == 'reviewer' %}<a href="{{ url_for('reviewer.queue') }}"{% if request.endpoint in ('reviewer.queue', 'reviewer.review') %} class="current"{% endif %}{% if request.endpoint == 'reviewer.queue' %} aria-current="page"{% endif %}>Queue</a>
+        {% else %}<a href="{{ url_for('marketer.home') }}"{% if request.endpoint and request.endpoint.startswith('marketer.') and request.endpoint != 'marketer.history' %} class="current"{% endif %}{% if request.endpoint == 'marketer.home' %} aria-current="page"{% endif %}>My submissions</a>{% endif %}
+      </nav>
       {% endif %}
-    </nav>
+      <div class="topbar-end">
+        <span class="demo-badge" title="This is a shared demo. Anyone with access can view uploaded content. Use fictional data only.">{{ icon('eye', 14) }}Shared demo<span class="visually-hidden">: anyone with access can view uploaded content. Use fictional data only.</span></span>
+        {% if g.user %}
+        <span class="identity">
+          <span class="avatar avatar-{{ g.user.role }}" aria-hidden="true">{{ initials(g.user.name) }}</span>
+          <span class="identity-text"><strong>{{ g.user.name }}</strong><small>{{ 'Compliance reviewer' if g.user.role == 'reviewer' else 'Marketer' }}</small></span>
+        </span>
+        <a class="switch-user" href="{{ url_for('auth.login') }}">{{ icon('switch', 14) }}Switch user</a>
+        {% endif %}
+      </div>
+    </div>
   </header>
   <main class="container">
     <div id="error-banner" class="notice error" role="alert" hidden></div>

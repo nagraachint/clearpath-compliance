@@ -1,65 +1,79 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block content %}
 <div class="title-row">
-  <h1>Review queue</h1>
-  {% if rows %}<a role="button" href="{{ url_for('reviewer.review', sub_id=rows[0][0].id) }}">Start reviewing</a>{% endif %}
+  <div>
+    <h1>Review queue</h1>
+    <p>Longest waiting first. Each ad needs a call on every flag, then a decision.</p>
+  </div>
+  {% if rows %}<a role="button" href="{{ url_for('reviewer.review', sub_id=rows[0][0].id) }}">Start reviewing {{ icon('arrow-right', 16) }}</a>{% endif %}
 </div>
 
 <section class="stats" aria-label="Throughput">
-  <div><strong>{{ stats.waiting }}</strong><small>waiting</small></div>
+  <div class="stat-primary"><strong>{{ stats.waiting }}</strong><small>waiting</small></div>
   <div><strong>{{ stats.decided_today }}</strong><small>decided today</small></div>
   <div><strong>{{ stats.median_wait | duration if stats.median_wait else '–' }}</strong><small>median time to a decision, last 7 days</small></div>
   <div><strong>{{ stats.caught }}</strong><small>draft findings before submission, last 7 days</small></div>
 </section>
-<p class="stats-note"><small>Includes seeded demo data. Draft findings count each flag on a draft once; the version comparison groups them by rule.</small></p>
+<div class="stats-note"><small>Includes demo data.</small>
+  <details class="stats-help"><summary>How draft findings are counted</summary>
+    <small>Draft findings count each flag on a draft once; the version comparison groups them by rule.</small></details>
+</div>
 
 {% if rows %}
-<table>
+<h2 class="section-title">Awaiting review ({{ rows | length }})</h2>
+<div class="table-card">
+<table class="queue-table">
   <thead><tr><th>Ad</th><th>Waiting</th><th>Flags</th></tr></thead>
   <tbody>
   {% for sub, state in rows %}
   <tr>
     <td>
-      <a href="{{ url_for('reviewer.review', sub_id=sub.id) }}"><strong>{{ sub.title }}</strong></a><br>
-      <small>{{ sub.product | label }} · {{ sub.channel | label }} · {{ sub.author.name }}</small>
-      {% if state.version.number > 1 %}<span class="badge">Resubmission</span>{% endif %}
+      <a class="row-title" href="{{ url_for('reviewer.review', sub_id=sub.id) }}"><strong>{{ sub.title }}</strong></a>
+      {% if state.version.number > 1 %}<span class="badge badge-resub">Resubmission</span>{% endif %}
       {% if not state.checked %}<span class="badge badge-warn">Manual review</span>{% endif %}
+      <small class="row-meta">{{ sub.product | label }} · {{ sub.channel | label }} · {{ sub.author.name }}</small>
     </td>
     <td>{{ state.version.submitted_at | since }}</td>
     <td>
-      {% if state.flags %}{{ state.flags | length }}
-        <span class="status severity-{{ state.severity }}">{{ state.severity | label }}</span>
+      {% if state.flags %}<span class="flag-count">{{ state.flags | length }}
+        <span class="status severity-{{ state.severity }}">{{ state.severity | label }}</span></span>
       {% elif state.checked %}None{% else %}–{% endif %}
     </td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
-<p class="notice">Nothing waiting for review.</p>
-<form method="post" action="{{ url_for('reviewer.demo_load') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <button type="submit">Load fresh demo ads</button>
-  <small>Adds a new set of sample ads to the queue. Nothing is deleted.</small>
-</form>
+<div class="empty">
+  {{ icon('inbox', 28) }}
+  <p class="notice-empty">Nothing waiting for review.</p>
+  <form method="post" action="{{ url_for('reviewer.demo_load') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Load fresh demo ads</button>
+    <small>Adds a new set of sample ads to the queue. Nothing is deleted.</small>
+  </form>
+</div>
 {% endif %}
 
 {% if decided %}
-<h2>Recently decided</h2>
+<h2 class="section-title">Recently decided</h2>
+<div class="table-card">
 <table>
   <thead><tr><th>Ad</th><th>Decision</th><th>Reviewer</th><th>Decided</th></tr></thead>
   {% for group in decided %}{% set latest = group[0] %}{% set sub = latest.version.submission %}
   <tbody>
   <tr>
-    <td><a href="{{ url_for('reviewer.review', sub_id=sub.id, v=latest.version.number) }}"><strong>{{ sub.title }}</strong></a>
+    <td><a class="row-title" href="{{ url_for('reviewer.review', sub_id=sub.id, v=latest.version.number) }}"><strong>{{ sub.title }}</strong></a>
       <small>v{{ latest.version.number }}</small>
-      {% if sub.status == 'in_review' %}<a class="badge" href="{{ url_for('reviewer.review', sub_id=sub.id) }}">Newer version in review</a>{% endif %}</td>
+      {% if sub.status == 'in_review' %}<a class="badge status-in_review" href="{{ url_for('reviewer.review', sub_id=sub.id) }}">Newer version in review</a>{% endif %}</td>
     <td><span class="status status-{{ latest.decision }}">{{ latest.decision | label }}</span></td>
     <td>{{ latest.reviewer.name }}</td>
-    <td>{{ latest.decided_at | when }}</td>
+    <td><small>{{ latest.decided_at | when }}</small></td>
   </tr>
   {% for r in group[1:] %}
-  <tr>
+  <tr class="earlier">
     <td><small>↳ <a href="{{ url_for('reviewer.review', sub_id=sub.id, v=r.version.number) }}">Earlier: v{{ r.version.number }}</a></small></td>
     <td><small>{{ r.decision | label }}</small></td>
     <td><small>{{ r.reviewer.name }}</small></td>
@@ -69,5 +83,6 @@
   </tbody>
   {% endfor %}
 </table>
+</div>
 {% endif %}
 {% endblock %}

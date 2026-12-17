@@ -94,7 +94,7 @@ If the AI check fails, the marketer sees an error and can retry. They can still 
 
 ### P0: must ship
 
-1. **Login:** demo "log in as" buttons for seeded users (the users table is the allowlist), Marketer and Reviewer roles, permissions enforced on the server. The login page says what to try. Real sign-in is a next step.
+1. **Login:** demo "log in as" buttons for seeded users (the users table is the allowlist), Marketer and Reviewer roles, permissions enforced on the server. The login page says "Choose a demo account to explore the review workflow." and what each account can explore. Real sign-in is a next step (not shown in the interface).
 2. **Submit:** image, PDF (up to 5 pages) or text, plus product and channel, and the affiliate partner for affiliate content. Users can start from a sample ad.
 3. **AI check:**
    - hybrid rules
@@ -123,7 +123,7 @@ If the AI check fails, the marketer sees an error and can retry. They can still 
     - upload type and size checks
     - no secrets in the repo
     - AI calls limited per user per hour
-    - a "Demo: no real sign-in. Anyone with this link can see what you upload." line on every page
+    - a compact "Shared demo" badge in every page header, and "This is a shared demo. Anyone with access can view uploaded content. Use fictional data only." beside each upload form (first upload and revisions)
 
 If behind schedule, cut in this order:
 1. The "caught before submission" summary shrinks to counts only

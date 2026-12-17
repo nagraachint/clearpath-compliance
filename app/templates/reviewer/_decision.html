@@ -2,19 +2,21 @@
 {% macro status(state, oob=False, error=None) %}
 <p id="decision-status" class="decision-status" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% if not state.checked %}The AI didn't check this ad.
-  {% elif state.flags %}{{ state.decided }} of {{ state.flags | length }} flags decided.
+  {% elif state.flags %}<strong>{{ state.decided }} of {{ state.flags | length }} flags decided.</strong>
+  <span class="progress" aria-hidden="true"><span style="width: {{ (100 * state.decided / (state.flags | length)) | round | int }}%"></span></span>
   {% else %}No flags.{% endif %}
-  {% if state.approve_blocker %}<br><small>{{ state.approve_blocker }}</small>{% endif %}
+  {% if state.approve_blocker %}<small>{{ state.approve_blocker }}</small>{% endif %}
   {% if error %}<br><strong class="error" role="alert">{{ error }}</strong>{% endif %}
 </p>
 {% endmacro %}
 
+{# The likely next step is filled in: Request changes once a flag is a real issue, otherwise Approve. #}
 {% macro buttons(state, oob=False) %}
 <div id="decision-buttons" class="decision-buttons" {% if oob %}hx-swap-oob="true"{% endif %}>
   <button type="submit" name="decision" value="approved" {% if state.approve_blocker %}disabled{% endif %}
-    {% if state.real_issues %}class="secondary outline"{% endif %}>Approve</button>
+    class="{{ 'secondary' if state.real_issues else 'recommended' }}">Approve</button>
   <button type="submit" name="decision" value="changes_requested"
-    {% if not state.real_issues %}class="secondary"{% endif %}>Request changes</button>
+    class="secondary{{ ' recommended' if state.real_issues }}">Request changes</button>
   <button type="submit" name="decision" value="rejected" class="secondary outline"
     data-confirm="Reject this ad? This is final: the marketer can't resubmit it.">Reject</button>
 </div>

@@ -1,16 +1,31 @@
 {% extends "base.html" %}
 {% block body_class %}narrow{% endblock %}
+{% from "_icons.html" import icon %}
 {% block content %}
 {% set version = state.version %}
 {% set check = state.check %}
 {% set open_draft = editable and not version.number %}
 <a class="back" href="{{ url_for('marketer.home') }}">← My submissions</a>
-<hgroup>
-  <h1>{{ sub.title }}</h1>
-  <p>{{ sub.product | label }} · {{ sub.channel | label }}{% if sub.affiliate_partner %} · {{ sub.affiliate_partner }}{% endif %}
-    · <span class="status status-{{ sub.status }}">{{ sub.status | label }}</span>
-    · <a href="{{ url_for('marketer.history', sub_id=sub.id) }}">History</a></p>
-</hgroup>
+<div class="review-title">
+  <hgroup>
+    <h1>{{ sub.title }}</h1>
+    <p class="meta-line">{{ sub.product | label }} <span class="sep">·</span> {{ sub.channel | label }}{% if sub.affiliate_partner %} <span class="sep">·</span> {{ sub.affiliate_partner }}{% endif %}
+      <span class="sep">·</span> <span class="status status-{{ sub.status }}">{{ sub.status | label }}</span></p>
+  </hgroup>
+  <div class="head-actions"><a href="{{ url_for('marketer.history', sub_id=sub.id) }}">{{ icon('history', 15) }}History</a></div>
+</div>
+
+{# Where this ad is: upload, AI check, explain or fix and submit, compliance decision. #}
+{% if sub.status in ('approved', 'rejected') %}{% set at = 4 %}
+{% elif sub.status == 'in_review' %}{% set at = 3 %}
+{% elif check is none or check.status == 'running' %}{% set at = 1 %}
+{% else %}{% set at = 2 %}{% endif %}
+<ol class="steps" aria-label="Progress">
+  {% for label in ['Upload', 'AI check', 'Explain or fix, then submit', 'Compliance decision'] %}
+  <li class="{{ 'done' if loop.index0 < at else ('now' if loop.index0 == at else '') }}"{% if loop.index0 == at %} aria-current="step"{% endif %}>
+    <span class="dot">{% if loop.index0 < at %}{{ icon('check', 12) }}{% else %}{{ loop.index }}{% endif %}</span>{{ label }}</li>
+  {% endfor %}
+</ol>
 
 {% if not editable %}{% include "marketer/_submit_panel.html" %}{% endif %}
 
@@ -23,7 +38,7 @@
 </article>
 {% endif %}
 
-<section id="check">
+<section id="check" class="panel">
   <h2>Draft {{ version.seq }}{% if version.number %} <small>(submitted as v{{ version.number }})</small>{% endif %}</h2>
   <div class="ad-preview">
     {% if version.content_type == 'text' %}
@@ -49,7 +64,7 @@
     <p class="notice">Parts of this file were hard to read. The reviewer will check the original.</p>
     {% endif %}
     {% if not state.flags %}
-    <p><strong>No issues found.</strong> Compliance still reviews every ad.</p>
+    <p class="notice ok"><strong>No issues found.</strong> Compliance still reviews every ad.</p>
     {% endif %}
     {% for flag in state.flags %}
     <article class="flag severity-{{ flag.rule_version.severity }}">
@@ -64,7 +79,7 @@
       </label>
       <p class="fix-it"><small>or</small> <a href="#new-version" role="button" class="secondary outline">Fix it: upload a new version</a></p>
       {% elif flag.marketer_note %}
-      <p class="marketer-note"><small>Your note:</small> {{ flag.marketer_note }}</p>
+      <div class="marketer-note"><div><small>Your note:</small> {{ flag.marketer_note }}</div></div>
       {% endif %}
     </article>
     {% endfor %}
@@ -88,8 +103,9 @@
 {% if editable %}{% include "marketer/_submit_panel.html" %}{% endif %}
 
 {% if editable and not (check and check.status == 'running') %}
-<section id="new-version">
+<section id="new-version" class="panel">
   <h2>Upload a new version</h2>
+  <p class="notice warn upload-warning">{{ icon('alert', 15) }}<span>This is a shared demo. Anyone with access can view uploaded content. Use fictional data only.</span></p>
   <form method="post" action="{{ url_for('marketer.upload_version', sub_id=sub.id) }}" enctype="multipart/form-data" data-busy>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>File <small>(PNG or JPG up to 10 MB, or a PDF up to 5 pages)</small>
@@ -98,16 +114,16 @@
     <label>Or paste the text
       <textarea name="text" rows="6" maxlength="20000">{% if version.content_type == 'text' %}{{ version.text_body }}{% endif %}</textarea>
     </label>
-    <button type="submit" class="secondary">Upload and check</button>
+    <button type="submit" class="secondary">{{ icon('upload', 16) }}Upload and check</button>
     <p class="busy-message" hidden>Checking your ad against ClearPath's rules. {{ CHECK_WAIT }}</p>
   </form>
 </section>
 {% endif %}
 
 {% if sub.versions | length > 1 %}
-<section>
+<section class="panel">
   <h2>Drafts</h2>
-  <ul>
+  <ul class="drafts">
     {% for v in sub.versions | reverse %}
     <li>Draft {{ v.seq }}{% if v.number %} · submitted as v{{ v.number }}{% endif %} · {{ v.created_at | when }}</li>
     {% endfor %}
