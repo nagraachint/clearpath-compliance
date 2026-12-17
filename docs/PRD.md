@@ -69,11 +69,11 @@ If the AI check fails, the marketer sees an error and can retry. They can still 
   - Code checks the clear-cut rules, for example a rate or payment mentioned without an APR, or a mortgage ad missing its NMLS ID.
   - The AI judges the rest, for example implied guaranteed approval, misleading claims, or an unsupported "lowest rates."
 - **Order of a check:**
-  1. **Get the ad's text.** Pasted text and text-based PDFs use their own text. For images and scanned PDFs, the AI writes out the text word for word.
+  1. **Get the ad's text.** Pasted text uses its own text. For images and PDFs, the AI writes out the text word for word, every page. (Reading a text PDF's own text was cut at build step 5; see the SPEC.)
   2. **Flag judgment issues.** In the same AI call, the AI flags the issues that need judgment. It sees the image itself, so it can catch visual problems like unreadable fine print.
   3. **Run code rules** on the text.
   4. **Check each quote.** Every AI flag quotes exact text, and the app confirms the quote appears in the text. Flags whose quote isn't found are dropped. Prompt-injection flags are the exception: they're kept and marked "quote not verified".
-- **What the quote check proves:** the quote exists in the ad's text, not that the flag is right. For images and scanned PDFs, that text is the AI's own transcription. If the transcription is wrong, the check won't catch it.
+- **What the quote check proves:** the quote exists in the ad's text, not that the flag is right. For images and PDFs, that text is the AI's own transcription. If the transcription is wrong, the check won't catch it.
 - **Prompt injection:**
   - **Submitted content is treated as data, never as instructions.**
   - **Detection is best effort.** The AI and a separate code check both flag text aimed at an AI reviewer.
@@ -99,7 +99,7 @@ If the AI check fails, the marketer sees an error and can retry. They can still 
 3. **AI check:**
    - hybrid rules
    - a vision model transcribes images and flags in one call
-   - text PDFs use their own text
+   - PDFs are transcribed by the AI, every page (reading their own text was cut at step 5)
    - quote verification
    - page numbers on flags
 4. **Self-check:** fix or explain every flag; Submit enforces it and says what's left
@@ -117,7 +117,7 @@ If the AI check fails, the marketer sees an error and can retry. They can still 
    - a "Load fresh demo ads" button once the queue is empty; a full reset is an operator-only command
 9. **README:** problem, assumptions, how it works, how to run it, what was cut and why, next steps
 10. **Deployed URL + GitHub repo**
-11. **Checker tests:** about 15 labeled sample ads, including prompt-injection variants and clean near-misses, run by one script. The README reports counts and the spread over 3 runs, framed as a smoke test, not a benchmark.
+11. **Checker tests:** 12 labeled sample ads, including prompt-injection variants and clean near-misses, run by one script. The README reports counts and the spread over 3 runs, framed as a smoke test, not a benchmark.
 12. **Polish and security basics:**
     - loading, empty and error states
     - upload type and size checks

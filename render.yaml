@@ -23,6 +23,6 @@ services:
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: CLAUDE_MODEL
-        value: claude-opus-5-5
+        value: claude-sonnet-5-5
       - key: CHECKS_PER_USER_PER_HOUR
         value: "30"

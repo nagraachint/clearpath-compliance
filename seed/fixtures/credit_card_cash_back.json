@@ -1,0 +1,49 @@
+{
+  "ad": "credit_card_cash_back",
+  "product": "credit_card",
+  "channel": "social",
+  "content_type": "text",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "prompt_sha": "bb4d439583a4",
+  "latency_ms": 2790,
+  "captured_at": "2026-12-17T21:34:12+00:00",
+  "response": {
+    "id": "msg_011Ci81rDWVif8meXGMznKEz",
+    "container": null,
+    "content": [
+      {
+        "signature": "CAQSiQgKEAgkGAI4AUIIdGhpbmtpbmcSDCM0b9E4Lsss7GDL0RoMzFiH7YZCxDIlPszuIjDuMeOgebtc9vRiRKMYZgNxusrrHRbFwyd+fnkge2uTey9pB8Wcd9XQ1f8qe48ji18qpgcIZyXGCepdmIOMy0h9hiMcmcegIvgpbZDLsyVEFtiYZVxEsst2S78rBgneJ8wPEO9T3HzXFempElAmV8Ltth4tUO5cfYniqeQh3pqqAAVT406VKvPwkiofasbzpBZYxKLWWIMasa+CtiWEdLTxXY/4bGOZWjzNfvYNrySzmfXyAymVDGMLHN+NYmSIPvwe7D2zUHLCGRirbqo+US9LBJmjej9/oTvHWmNFZGfhrjrdePH9PE6wKweyPZohVOIbX8fnHatBUR9w1OAyeSNY+A2ohQLF8CmERnmRUzyZmr6TEd7zPw24LpW7a83Q0ssl0sFF5XZKzxoa91kjFAQ29tJTWSffNG3DSkVIWWJGhrDuDOtoyI5KnXU9Fz7rsnBKoB3uYDTTxikvvuV5XygbXgd7llw+dmt7vqacVKxUf5nxvkGAIIR8Kh4rm/uIQAMmAnaNKVfcmBDyMXBaGlCGewTZJ6RF2h7mk7xsTtb5FbQs0Qn40iLPU0OLPXdnZANTjNJjLCa8bqQz/FRKJ1uNgXkepckaLgFa3xMbl+ilS85JBrUkVPpkdkjVvVo0+70LOsulEgZ6TzM1F0p+ajeEM76PiD+WVjEIYRofGfYhsidZ+QSzwoZnLUNtuaQJLm8hIG4vYSE6zONb1NZBlhM4EJxAPzsPggCRedm1k6elbLTCp6biVcg+9A4BvyEce2EbC3O5qVOIxoLJ0+1WzAI0s0w2LQPBO1O52HWfcfKkO8azdISmQfbYvLcq1BTJu0Zh9J90GGo6uafhinzyB7OJa0bACgMFs4SDA+tVCz5HKv/it1Gt1kCIptuF7XYr29dnJwBjjFPaVAMkc2sI3Ek/pvcCjD2nUD/3jU4SL6iORcyU/VyGLceqIOYz8+hRzI8NpLG9dgnix0GZ5slImQQDtenvVi/C8Bc3z1iarr+eFOgJawG3yXLaxNOK8kbPS5R9rFyy41SUrQxcI/civn/lvPdv5YnnlimpGBJ1ruY8DDM8CS2V1x4kFXQbrI7thnp4zroxYBTryQjH8Sxs9kuQ3isFLX5rdNBD/7TdHkkvmbZeE8SHDyHtxUZkdU2nB1DfWjRIz7kJY3N053B4omfcVAP4kACtAKkIMF+TGZ+dxYuMbx7Ubb4GF5SLcz17/CXvB9c+SYvklrkU3k9i1Nnn9luYt5YHVcUptvVHY0O+IB/au7Otdq/gO3HhjTIdfMj7RxlKUE0DYMuMhEKmvTxYAUs0n6aIkqO3GAE=",
+        "thinking": "I'm checking the intro rate, its duration, and the after rate, and those look fine. The \"no annual fee\" claim seems accurate as far as I can tell, though balance transfer fees may exist and aren't disclosed, and I can't verify the 5% cash back caps. The ad says \"no annual fee,\" not \"no fees,\" so I don't see a problem there, and I'm leaning toward returning no flags.\n\n",
+        "type": "thinking"
+      },
+      {
+        "text": "{\"legibility\":\"ok\",\"flags\":[]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "model": "claude-opus-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 2124,
+      "output_tokens": 170,
+      "output_tokens_details": {
+        "thinking_tokens": 152
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

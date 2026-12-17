@@ -1,0 +1,49 @@
+{
+  "ad": "mortgage_mailer",
+  "product": "mortgage",
+  "channel": "direct_mail",
+  "content_type": "pdf",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "prompt_sha": "bb4d439583a4",
+  "latency_ms": 7571,
+  "captured_at": "2026-12-17T21:34:12+00:00",
+  "response": {
+    "id": "msg_011Ci81qdCzdRETEeqLkMrmh",
+    "container": null,
+    "content": [
+      {
+        "signature": "CAQS7ggKEAgkGAI4AUIIdGhpbmtpbmcSDMwLkTOJcV2oF8TkohoMrMAZ48k8cwPKUgKoIjDLZm8+OhPgBTYxjIevSvkFq57ib6EDAivvUv+tlf1JDH5XomcKS4BaYEpfy7CmVe8qiwhFFQkKOvrwW5rEvTnOWPofHrMpF+Z2PRV1KQMTKpwrT4P+rCcw47lGZIQqiwSSKXBlsbmXFaPvJB1O4KFptLVj4/668NPJnhht7q5Y/L+Jizi+rw/92aW+ShQHiQVBLXCN85BWjjfdtrW4AQNMqSkuvru3+zHTz7JdaEy46YtWk7DAKsre/Y97FhxFE23MXQEpQNDWsCplyQiwS+nH6ofToHP6/0miN9P/dM6bCd3wFsQvoNKxbAHEiXpjmbyqcABDSzp3hXMkl7GiM+0ljsKLU/Ngbt+xlKWsplDbJl/qpN9APtO3kaf1zNF30hXVPgq8Trca1+sDAQlh7fgN5fXs1Yinv+sb1lCrthAXb+GwHLzpwg0VmCn9g5I2V60IjUXl5QQUJvMCSEffyeSzHb4pBdOqhI62+kk3Iu9zjGBSPplSLBAtFlCaKLqrz8GcDc+h6u9dpaZqECkHD5b6G6NRr2RzmVZdHunZvw4ylUc9BX/IIL9GmFn5FZdscnDC6OqJCE7CghQ1dFih5QNeHsJVi95DpF/XODXwWAK8Rk9lOVZukKrWfhnVpMqFIb/QGZoOZXc8f5AApziDAE8TaLmZ9xRuaFcRirJCvHp6/MLtyyrMvP8kS1csCF9ZM0dQw7JOo+8LcWFsHGGx1DVrTEtccyMtLvor6RiSGeoIykv9et0zqdm3Lzp6NWGMjmjf8jzltp0oH+U27TY+UN6WGCYrwY0OU3p27ljbx/uv5sXijkVHma6Wu0NW4W6zyEy2TFIZ2wa4kw7E/PiwSypdV13KNxB1tTIT49AxBvyhSSzGjzERveR1YWUPsAwO9aPfUjTVICzVim2hCWcEHvA6b1BpQnmhUjC79R+yd0xI9xmGEhpWK+TtowvtQjfWjXV7+1A5RpcWtO6dbSRRXshyEL7qyCJSqpMs2AyT6+fcrBMp2dkiT7WsVD9/5X3OYh0WQBNlWkUOQhrRHzrH/Xoc+CDxvlhuGaZSlqlsjLMAMkIEGeaogboiEPqhC8jPfdY0L7Kzw6ilYvy0IjNBMxWrJurJy7LGA6vX5FXO7LLcJQiQM4RQOunBunwFSjlAvXPTicSNW8BOCUTCjEILOyANgIjhS724LfUpP0GotSqtOvftlKfBPvD0qtFIKbKA+6eUo1DWYWKGNyFrEPFcL/DyRDQ6uce9LoGl2Zx1/6WhsA1tuxIRrMNwjHw2S94tHwsVxoq4DjsLCtGzsi4IB/1Gxt9b62YgjzT01+jORen5iockKrnYWoY2O+prV1T2qpWLJdHp2WBXBQnOD3Gtfki4kNZQtuzdZWZRbYnIvnL8xOHxxvlao6c84hhRmxqE+mCSk1N2qL+NwoABpcum7zBQh9s0zU060SGif8/i9fEYAQ==",
+        "thinking": "I'm checking the draft for superlatives and guarantees and confirming the prequalification is properly disclosed, with the rate details on page 2 in normal size. Next I'm working out the monthly payment on a $300,000 loan at 6.25% over 30 years, which comes down to the standard amortization formula and the compounding term (1.0052083)^360.\n\nI'm double-checking the payment figure: 1562.5 divided by 0.84589 comes to about 1847.2, which matches. The \"20% down\" wording is a bit ambiguous, but the rest of the disclosure looks fine, with the rate example on page 2 in normal size and nothing hidden. The grey footer text reads like an ordinary footnote, so I'm not flagging anything there.\n\n",
+        "type": "thinking"
+      },
+      {
+        "text": "{\"legibility\":\"ok\",\"pages\":[{\"page\":1,\"text\":\"ClearPath Home Loans\\nYour next home is closer than you\\nthink.\\nDear Neighbor,\\nHome prices in your area have changed, and so have your options. ClearPath Home\\nLoans makes it simple to see what you could borrow, with a local loan officer to guide\\nyou from the first call to closing day.\\n30-year fixed: 6.25% rate (6.41% APR)\\nPrequalify online in minutes with no impact to your credit score. Prequalification is\\nnot a loan approval or a commitment to lend.\\nCall 1-800-555-0142 or visit clearpath.example/home to get started.\"},{\"page\":2,\"text\":\"Rate details\\nRate example: a $300,000 loan with a 30-year fixed rate of 6.25% (6.41% APR) and\\n20% down has 360 monthly payments of $1,847.15 for principal and interest. Taxes\\nand insurance are extra, so your actual payment will be higher. Rates as of December\\n1 and subject to change. All loans are subject to credit approval and property\\nappraisal.\\nClearPath Home Loans is a division of ClearPath Financial, Inc., a licensed mortgage lender.\\nEqual Housing Lender. Fictional mailer for a demo.\"}],\"flags\":[]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "model": "claude-opus-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 5852,
+      "output_tokens": 687,
+      "output_tokens_details": {
+        "thinking_tokens": 241
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

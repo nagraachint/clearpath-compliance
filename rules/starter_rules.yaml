@@ -10,7 +10,8 @@
   severity: high
   citation: Reg Z, 12 CFR 1026.16(b) and 1026.24(c)-(d)
   description: >
-    A trigger term appears with no "APR" or "annual percentage rate". Triggers: a % next to
+    A trigger term appears with no APR stated: "APR" or "annual percentage rate" with a % next
+    to it ("APR available upon request" doesn't count). Triggers: a % next to
     a rate word (rate, interest, fixed, variable, intro); a $ next to a payment word (/mo,
     per month, monthly payment); or "N months" / "N payments". A % followed by cash back,
     back, off or rewards is not a trigger.
@@ -105,7 +106,7 @@
   content_types: [image, pdf]
   quote_policy: optional
   severity: medium
-  citation: Reg Z clear and conspicuous standard, 12 CFR 1026.24(b); UDAAP
+  citation: Reg Z 12 CFR 1026.24(b) for loans, comment 16-1 for credit cards; UDAAP
   description: >
     Key terms in tiny, faint or hidden text. Quote the claim the fine print qualifies,
     e.g. "5.99%*". Doesn't count: normal-sized footnotes.

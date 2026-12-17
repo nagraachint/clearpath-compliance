@@ -12,7 +12,7 @@ import anthropic
 
 from ..models import LEGIBILITY
 
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "claude-sonnet-5-5"
 EFFORT = "medium"
 MAX_TOKENS = 32_000
 TIMEOUT_S = 150
@@ -56,6 +56,8 @@ Equal Housing statement.
 <deciding>
 - One flag per issue. Don't flag the same issue under two rules; the most specific rule wins, and \
 MISLEADING_CLAIM is only for issues no other rule fits. One phrase can still carry two different issues.
+- The same claim made again (in a subject line, the body and a button, say) is one issue: flag \
+its clearest instance once, and say in the explanation where else it appears.
 - "No flags" is a valid answer when the ad has no issues under these rules.
 - If you're unsure, flag it and say what's uncertain in the explanation.
 - legibility: "unreadable" if you can't make out the ad's text, "not_an_ad" if this isn't \
@@ -64,8 +66,8 @@ marketing at all, "partly_illegible" if some text is unreadable, otherwise "ok".
 </deciding>
 
 <output>
-- quote: the shortest exact, continuous span of the ad's text that shows the issue, from one \
-page, at most 30 words. Copy it character for character from {quote_source}; no ellipses, no \
+- quote: the shortest exact, continuous span of the ad's text that shows the issue on its own, \
+from one page, at most 30 words. Copy it character for character from {quote_source}; no ellipses, no \
 paraphrase. For DISCLOSURE_NOT_CONSPICUOUS, quote the claim the fine print qualifies (e.g. \
 "5.99%*"); if there's no such claim, use an empty string.
 - page: the page the quote is on, starting at 1.
@@ -76,7 +78,8 @@ or compliant.
 
 TRANSCRIPTION = """
 <transcription>
-Write out all of the ad's text in "pages", one entry per page (an image is page 1):
+Write out all of the ad's text in "pages", one entry per page. This file has {page_count}; \
+transcribe every one, numbered from 1:
 - every word, including tiny, faint, low-contrast and hidden text, exactly as written
 - in reading order, one line per visual line
 - [illegible] for anything you can't read; never guess
@@ -120,20 +123,21 @@ def output_schema(kind, rule_keys):
 
 # The prompt version: template and schema shapes, not the per-request product or rule list.
 PROMPT_SHA = hashlib.sha256(
-    "\n".join([SYSTEM_TEMPLATE, TRANSCRIPTION,
+    "\n".join([SYSTEM_TEMPLATE, TRANSCRIPTION, COMPANY_FACTS,
                json.dumps(output_schema("file", ["*"]), sort_keys=True),
                json.dumps(output_schema("text", ["*"]), sort_keys=True)]).encode()
 ).hexdigest()[:12]
 
 
-def render_system(kind, product, channel, content_type, rules):
+def render_system(kind, product, channel, content_type, rules, page_count=1):
     return SYSTEM_TEMPLATE.format(
         product=product.replace("_", " "),
         channel=channel.replace("_", " "),
         content_type=content_type,
         facts=COMPANY_FACTS,
         where="the attached file" if kind == "file" else "inside the <ad_content> tag",
-        transcription=TRANSCRIPTION if kind == "file" else "",
+        transcription=TRANSCRIPTION.format(
+            page_count="1 page" if page_count == 1 else f"{page_count} pages") if kind == "file" else "",
         quote_source="your transcription" if kind == "file" else "the ad text",
         rules="\n\n".join(f"{r['key']}: {r['name']}\n{r['description'].strip()}" for r in rules),
     )
@@ -185,7 +189,8 @@ class _Deadline(Exception):
     pass
 
 
-def review(kind, *, product, channel, content_type, rules, data=None, media_type=None, text=None):
+def review(kind, *, product, channel, content_type, rules, data=None, media_type=None, text=None,
+           page_count=1):
     """One check's AI call. Never raises for API trouble; failures come back as error codes."""
     rule_keys = [r["key"] for r in rules]
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"],
@@ -196,7 +201,7 @@ def review(kind, *, product, channel, content_type, rules, data=None, media_type
         with client.messages.stream(
             model=os.environ.get("CLAUDE_MODEL") or DEFAULT_MODEL,
             max_tokens=MAX_TOKENS,
-            system=render_system(kind, product, channel, content_type, rules),
+            system=render_system(kind, product, channel, content_type, rules, page_count),
             messages=[{"role": "user",
                        "content": build_content(kind, data=data, media_type=media_type, text=text)}],
             thinking={"type": "adaptive", "display": "summarized"},

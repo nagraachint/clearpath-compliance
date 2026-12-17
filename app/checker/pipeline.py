@@ -77,7 +77,7 @@ def run_check(version, user, file_bytes=None):
     job = {
         "check_id": uuid.uuid4(), "user_id": user.id, "submission_id": sub.id, "version_id": version.id,
         "product": sub.product, "channel": sub.channel, "content_type": version.content_type,
-        "text_body": version.text_body, "file_path": version.file_path,
+        "text_body": version.text_body, "file_path": version.file_path, "page_count": version.page_count or 1,
     }
     db.session.add(Check(
         id=job["check_id"], version_id=version.id, triggered_by=user.id, status="running",
@@ -91,7 +91,7 @@ def run_check(version, user, file_bytes=None):
         raise CheckRefused("This draft already has a check running or finished.")
 
     try:
-        outcome = _evaluate(job, rules, file_bytes)
+        outcome = evaluate(job, rules, file_bytes)
     except Exception as e:
         log.exception("check %s crashed", job["check_id"])
         outcome = {"status": "failed", "error_code": "invalid_response", "error": f"Internal error: {e}"}
@@ -104,7 +104,8 @@ def run_check(version, user, file_bytes=None):
     return job["check_id"]
 
 
-def _evaluate(job, rules, file_bytes):
+def evaluate(job, rules, file_bytes=None):
+    """Everything after the running row, with no database access: the eval script runs this too."""
     ai_rules = [r for r in rules if r["kind"] == "ai"]
     common = {"product": job["product"], "channel": job["channel"],
               "content_type": job["content_type"], "rules": ai_rules}
@@ -116,7 +117,7 @@ def _evaluate(job, rules, file_bytes):
             data, media_type = files.prepare_for_model(data)
         else:
             media_type = "application/pdf"
-        result = ai.review("file", data=data, media_type=media_type, **common)
+        result = ai.review("file", data=data, media_type=media_type, page_count=job["page_count"], **common)
 
     outcome = {
         "raw_response": result.raw, "model": result.model, "effort": result.effort,
@@ -138,11 +139,27 @@ def _evaluate(job, rules, file_bytes):
     outcome.update(status="done", legibility=out["legibility"], extracted_pages=pages)
     if out["legibility"] in UNREADABLE:
         return outcome
+    if error := _transcription_error(job, pages):
+        return {**outcome, "status": "failed", "error_code": "invalid_response", "error": error}
     by_key = {r["key"]: r for r in ai_rules}
     kept, dropped = verify_flags(out["flags"], pages, by_key)
     code = code_rules.run([r for r in rules if r["kind"] == "code"], raw_pages)
     outcome.update(flags=code + kept, dropped_flag_count=dropped)
     return outcome
+
+
+def _transcription_error(job, pages):
+    if job["content_type"] == "text":
+        return None
+    if not any(p["text"].strip() for p in pages):
+        # Code rules on no text would report every required element missing.
+        return "The transcription has no text"
+    if job["content_type"] == "pdf":
+        # A skipped page would hide its flags and its text from the reviewer.
+        got = sorted(p["page"] for p in pages)
+        if got != list(range(1, job["page_count"] + 1)):
+            return f"Transcribed pages {got}, expected 1 to {job['page_count']}"
+    return None
 
 
 def _finish(job, outcome):
