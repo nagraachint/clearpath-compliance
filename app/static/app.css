@@ -1,3 +1,32 @@
+/* Density: a productivity tool, not a landing page. 16px body, 14px metadata, 26px page titles.
+   Pico scales its root size up on wide screens; these come later, so they win at every width. */
+:root {
+  --pico-font-size: 100%;
+  --pico-line-height: 1.5;
+  --pico-spacing: 0.75rem;
+  --pico-typography-spacing-vertical: 0.75rem;
+  --pico-block-spacing-vertical: 0.75rem;
+  --pico-block-spacing-horizontal: 1rem;
+  --pico-form-element-spacing-vertical: 0.45rem;
+  --pico-form-element-spacing-horizontal: 0.7rem;
+  --pico-nav-element-spacing-vertical: 0.6rem;
+}
+h1 { font-size: 1.625rem; margin-bottom: 0.5rem; }
+h2 { font-size: 1.25rem; margin-bottom: 0.5rem; }
+h3 { font-size: 1.05rem; }
+h4 { font-size: 1rem; }
+h1, h2, h3, h4 { --pico-font-weight: 650; line-height: 1.25; }
+small, .status, .badge, hgroup > p, th, .meta { font-size: 0.875rem; }
+hgroup { margin-bottom: 1rem; }
+hgroup > p { color: #555; }
+button, [role=button] { font-size: 0.95rem; }
+textarea, input, select { font-size: 0.95rem; }
+article { margin-bottom: 0.75rem; }
+header.container nav { min-height: 0; }
+header.container nav li { padding-block: 0.4rem; }
+header.container nav .current { font-weight: 600; }
+.back { display: inline-block; margin-bottom: 0.4rem; font-size: 0.875rem; }
+
 .demo-banner {
   margin: 0;
   padding: 0.35rem 1rem;
@@ -99,16 +128,17 @@ p[aria-busy="true"] { white-space: normal; }
   background: #eef4ff;
 }
 .badge-warn { background: #fff4d6; color: #6b4e00; }
-.status.severity-high { background: #fdecec; }
-.status.severity-medium { background: #fff4d6; }
-.status.severity-low { background: #eef4ff; }
+/* Severity: color plus the word, never color alone. */
+.status.severity-high { background: #fdecec; color: #9b1c1c; box-shadow: inset 0 0 0 1px #f2b8b8; }
+.status.severity-medium { background: #fff4d6; color: #7a5200; box-shadow: inset 0 0 0 1px #f0d48a; }
+.status.severity-low { background: #e8efff; color: #1d3b8a; box-shadow: inset 0 0 0 1px #bccbf5; }
 
 /* Review page: a viewport-high shell, so the decision buttons are always on screen. The ad
    and the flags scroll separately; the decision panel stays pinned under the flags. */
 .review-page { height: 100vh; display: flex; flex-direction: column; }
 .review-page main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-block: 0.5rem; }
 .review-page hgroup { margin-bottom: 0.75rem; }
-.review-page h1 { font-size: 1.4rem; }
+.review-page h1 { font-size: 1.5rem; margin-bottom: 0.2rem; }
 .review-page .notice { margin-bottom: 0.5rem; }
 .review-grid {
   display: grid;
@@ -120,9 +150,8 @@ p[aria-busy="true"] { white-space: normal; }
 .ad-column { overflow-y: auto; }
 .flag-column { display: flex; flex-direction: column; min-height: 0; }
 .flag-list { flex: 1; min-height: 0; overflow-y: auto; padding-right: 0.25rem; }
-.flag-list h2 { font-size: 1.1rem; margin-top: 0.5rem; }
-.flag-list article { padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
-.flag-list blockquote { margin: 0.5rem 0; padding: 0.25rem 0.75rem; }
+.flag-list h2 { font-size: 1rem; margin: 0.5rem 0 0.4rem; text-transform: uppercase; letter-spacing: 0.03em; color: #555; }
+.flag-list article { padding: 0.6rem 0.8rem; margin-bottom: 0.6rem; }
 .decide textarea { min-height: 2.4rem; margin-bottom: 0; }
 .decide textarea:focus { min-height: 4.5rem; }
 .note-hint:empty { display: none; }
@@ -180,3 +209,34 @@ p[aria-busy="true"] { white-space: normal; }
 .badge-not_checked, .badge-not_compared { background: #eee; color: #444; }
 .caught p { margin-bottom: 0.4rem; }
 .gone summary { font-weight: 600; }
+
+/* Compact flag cards: the decision controls should be close to the finding. */
+.flag { font-size: 0.95rem; }
+.flag header { gap: 0.5rem; margin: 0 0 0.35rem; padding: 0; background: none; border: 0; }
+.flag p { margin-bottom: 0.4rem; }
+.flag blockquote { margin: 0.35rem 0; padding: 0.2rem 0.6rem; font-style: normal; }
+.flag .fix { color: #444; }
+.flag .marketer-note, .flag .reviewer-call { margin-bottom: 0.4rem; padding: 0.35rem 0.6rem; }
+.flag .decide { margin: 0.4rem 0 0; }
+.flag .decide label { font-size: 0.875rem; margin-bottom: 0; }
+.flag .meta { color: #555; }
+
+/* Linked highlighting between a flag card and its phrase in the ad text. */
+.flag-list article.flag { cursor: pointer; transition: box-shadow 0.15s; }
+.flag-list article.flag :is(form, textarea, input, label, a) { cursor: auto; }
+.flag-list article.flag.active { box-shadow: 0 0 0 2px var(--pico-primary); }
+.ad-text mark { cursor: pointer; }
+.ad-text mark.active { background: #ffd54a; box-shadow: 0 0 0 2px #e0a000; }
+.ad-text a.n.active { color: #fff; background: #b26a00; border-radius: 0.2rem; padding: 0 0.15rem; }
+
+/* History: wide and dense; technical detail folds away. */
+.history-page .container { max-width: 1200px; }
+table.history { font-size: 0.9rem; }
+table.history :is(th, td) { padding: 0.35rem 0.6rem; vertical-align: top; }
+table.history td:first-child, table.history td:nth-child(2) { white-space: nowrap; color: #555; }
+table.history details { margin: 0.2rem 0 0; }
+table.history summary { font-size: 0.8rem; color: #555; }
+table.history details small { display: block; color: #555; }
+
+.feedback header { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.feedback header [role=button] { padding: 0.3rem 0.75rem; font-size: 0.875rem; }

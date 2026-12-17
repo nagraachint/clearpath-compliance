@@ -149,7 +149,7 @@ def test_review_page_opens_on_changes_with_the_banner_and_v1_calls(client, login
     html = client.get(f"/review/{sub.id}").get_data(as_text=True)
     assert 'aria-controls="tab-changes" aria-selected="true"' in html
     assert 'id="tab-text" role="tabpanel" hidden' in html
-    assert ("You asked: “Drop the guarantee &lt;b&gt;now&lt;/b&gt;.”. "
+    assert ("You asked: “Drop the guarantee &lt;b&gt;now&lt;/b&gt;.” "
             "1 no longer flagged, 1 still flagged, 1 new.") in html
     assert "Needs &lt;i&gt;proof&lt;/i&gt;." in html and "Real issue" in html  # v1 call beside its match
     assert "“&lt;b&gt;anywhere&lt;/b&gt;”" in html and "<b>anywhere</b>" not in html
@@ -158,12 +158,12 @@ def test_review_page_opens_on_changes_with_the_banner_and_v1_calls(client, login
 
 
 def test_failed_v2_check_says_not_checked(client, login, users, resubmitted):
-    sub, v1, _, v2 = resubmitted(v2_status="failed")
+    sub, v1, _, v2 = resubmitted(v2_status="failed", comment="Fix the APR")
     c = compare_versions(sub, v2)
     assert set(statuses(c.flags).values()) == {NOT_CHECKED} and c.diff is not None  # pasted text still diffs
     login(users.priya)
     html = client.get(f"/review/{sub.id}").get_data(as_text=True)
-    assert "v2 wasn't checked, so there's no telling which v1 flags are fixed" in html
+    assert "You asked: “Fix the APR”. v2 wasn't checked, so there's no telling which v1 flags are fixed" in html
     assert "no longer flagged" not in html.lower()
 
 

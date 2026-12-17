@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block body_class %}narrow{% endblock %}
 {% block content %}
+<a class="back" href="{{ url_for('marketer.home') }}">← My submissions</a>
 <h1>New submission</h1>
 
 <details {% if not sample %}open{% endif %}>

@@ -4,6 +4,7 @@
 {% set version = state.version %}
 {% set check = state.check %}
 {% set open_draft = editable and not version.number %}
+<a class="back" href="{{ url_for('marketer.home') }}">← My submissions</a>
 <hgroup>
   <h1>{{ sub.title }}</h1>
   <p>{{ sub.product | label }} · {{ sub.channel | label }}{% if sub.affiliate_partner %} · {{ sub.affiliate_partner }}{% endif %}
@@ -15,8 +16,9 @@
 
 {% if feedback %}
 <article class="feedback">
-  <header><strong>Compliance feedback on v{{ feedback.version.number }}</strong>
-    <small>({{ feedback.decision | label }})</small></header>
+  <header><span><strong>Compliance feedback on v{{ feedback.version.number }}</strong>
+    <small>({{ feedback.decision | label }})</small></span>
+    {% if editable and not (check and check.status == 'running') %}<a href="#new-version" role="button">Upload revision</a>{% endif %}</header>
   <p>{{ feedback.comment }}</p>
 </article>
 {% endif %}
