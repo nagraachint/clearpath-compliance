@@ -3,8 +3,11 @@ services:
     name: clearpath-compliance
     runtime: python
     plan: starter
+    # Same AWS region as Supabase (us-east-1). Can't be changed after creation.
+    region: virginia
     buildCommand: pip install -r requirements.txt
-    preDeployCommand: flask db upgrade
+    # seed is idempotent: users + new rule versions only. Never --reset here.
+    preDeployCommand: flask db upgrade && flask seed
     # Threaded workers: a 30-60s AI check shouldn't block other requests.
     startCommand: gunicorn "app:create_app()" -k gthread --workers 2 --threads 8 --timeout 180
     healthCheckPath: /healthz
