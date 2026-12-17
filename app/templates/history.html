@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block body_class %}narrow{% endblock %}
+{% block content %}
+{% set decided = {'approved': 'Approved', 'changes_requested': 'Requested changes on', 'rejected': 'Rejected'} %}
+<hgroup>
+  <h1>History</h1>
+  <p><a href="{{ url_for('reviewer.review', sub_id=sub.id) if g.user.role == 'reviewer' else url_for('marketer.workspace', sub_id=sub.id) }}">{{ sub.title }}</a></p>
+</hgroup>
+<table class="history">
+  <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+  <tbody>
+  {% for e in events %}
+  {% set d = e.details %}
+  {% set v = versions.get(e.version_id) %}
+  {% set n, flag = flags.get(d.flag_id, (none, none)) %}
+  {% set name = 'flag %d (%s)' % (n, flag.rule_version.rule.name) if flag else 'a flag' %}
+  <tr>
+    <td>{{ e.created_at | when }}</td>
+    <td>{{ e.actor.name }}</td>
+    <td>
+      {% if e.action == 'created' %}Created the submission: {{ d.product | label }}, {{ d.channel | label }}
+      {% elif e.action == 'uploaded' %}Uploaded Draft {{ v.seq }} ({{ d.content_type }})
+      {% elif e.action in ('check_done', 'check_failed') %}
+        {% if e.action == 'check_done' %}Checked Draft {{ v.seq }}: {{ d.flags }} flag{{ 's' if d.flags != 1 }}
+        {% else %}Check failed on Draft {{ v.seq }} ({{ d.error_code | label }}){% endif %}
+        {% set c = checks.get(d.check_id) %}
+        {% if c %}<br><small>{{ c.model or 'No model response' }} · prompt {{ (c.prompt_sha or 'unknown')[:8] }} · rules:
+          {% for rv in c.rule_versions | sort(attribute='rule.key') %}{{ rv.rule.key }} v{{ rv.number }}{{ ', ' if not loop.last }}{% endfor %}</small>{% endif %}
+      {% elif e.action == 'flag_note' %}Explained {{ name }}: {{ d.note or '(note cleared)' }}
+      {% elif e.action == 'submitted' %}Submitted Draft {{ v.seq }} as v{{ d.number }}{% if d.check_status == 'failed' %}, with the AI check failed (manual review){% endif %}
+      {% elif e.action == 'flag_decision' %}
+        {% if d.decision %}Marked {{ name }} {{ 'a real issue' if d.decision == 'real_issue' else 'not an issue' }}{% else %}Noted on {{ name }}{% endif %}{% if d.note %}: {{ d.note }}{% endif %}
+      {% elif e.action == 'decided' %}{{ decided[d.decision] }} v{{ d.number }}{% if d.comment %}: “{{ d.comment }}”{% endif %}
+      {% else %}{{ e.action | label }}{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

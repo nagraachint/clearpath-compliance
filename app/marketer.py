@@ -1,4 +1,5 @@
 import logging
+import math
 from functools import cache
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from . import files, workflow
 from .auth import require_role
 from .checker import pipeline
 from .files import StorageError, UploadError
-from .models import CHANNELS, PRODUCTS, Flag, Review, Submission, Version, db
+from .models import CHANNELS, PRODUCTS, Event, Flag, Review, Submission, Version, db
 from .workflow import EDITABLE, WorkflowError, draft_state
 
 bp = Blueprint("marketer", __name__)
@@ -79,7 +80,7 @@ def problem(message, status):
     if request.headers.get("HX-Request"):
         return message, status
     flash(message, "error")
-    return redirect(request.referrer or url_for(".home"))
+    return redirect(request.referrer or url_for("marketer.home"))
 
 
 @bp.get("/")
@@ -195,19 +196,20 @@ def submit(sub_id):
     return redirect(url_for(".workspace", sub_id=sub.id))
 
 
-def can_view(user, version):
-    """Marketers see their own files; reviewers see submitted versions and the drafts before them."""
-    sub = version.submission
+def visible_seq(user, sub):
+    """The newest version (by seq) this user may see. Marketers see all of their own; reviewers
+    see submitted versions and the drafts before them, never a draft in progress. 0: nothing."""
     if user.role == "marketer":
-        return sub.submitted_by == user.id
-    return version.seq <= max((v.seq for v in sub.versions if v.number is not None), default=0)
+        return math.inf if sub.submitted_by == user.id else 0
+    last = workflow.latest_submitted(sub)
+    return last.seq if last else 0
 
 
 @bp.get("/files/<uuid:version_id>")
 @require_role("marketer", "reviewer")
 def file(version_id):
     version = db.get_or_404(Version, version_id)
-    if not can_view(g.user, version):
+    if version.seq > visible_seq(g.user, version.submission):
         abort(403)
     if not version.file_path:
         abort(404)
@@ -216,3 +218,41 @@ def file(version_id):
     except StorageError:
         log.exception("signed url failed")
         abort(503)
+
+
+def latest_of_each_edit(events):
+    """Notes autosave as the person types, and the log keeps every save. History shows only the last
+    of a run: same person, same flag, same call, with nothing else logged in between."""
+    shown, last = [], {}
+    for e in reversed(events):
+        if e.action in ("flag_note", "flag_decision"):
+            key = (e.action, e.actor_id, e.details.get("decision"))
+            if last.get(e.details.get("flag_id")) == key:
+                continue
+            last[e.details.get("flag_id")] = key
+        else:
+            last.clear()
+        shown.append(e)
+    return shown[::-1]
+
+
+@bp.get("/submissions/<uuid:sub_id>/history")
+@require_role("marketer", "reviewer")
+def history(sub_id):
+    sub = db.get_or_404(Submission, sub_id)
+    if not (visible := visible_seq(g.user, sub)):
+        abort(403)
+    versions = {v.id: v for v in sub.versions}
+    events = [e for e in db.session.scalars(
+        db.select(Event).where(Event.submission_id == sub.id).order_by(Event.created_at, Event.id)
+    ) if e.version_id is None or versions[e.version_id].seq <= visible]
+    if g.user.role == "marketer" and sub.status == "in_review":
+        # The reviewer's calls on the version in review show once they decide; earlier versions' stay.
+        pending = workflow.latest_submitted(sub).id
+        events = [e for e in events if not (e.action == "flag_decision" and e.version_id == pending)]
+    events = latest_of_each_edit(events)
+    checks = {str(c.id): c for v in sub.versions for c in v.checks}
+    # Several flags can share a rule, so name them by their number on the page too.
+    flags = {str(f.id): (n, f) for c in checks.values() for n, f in enumerate(workflow.ordered_flags(c), 1)}
+    return render_template("history.html", sub=sub, events=events, versions=versions, checks=checks, flags=flags,
+                           decided=workflow.DECIDED_AS)

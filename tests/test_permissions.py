@@ -109,7 +109,15 @@ OWNER_ONLY = [
     ("GET", "/files/{version}", None),
 ]
 
-EVERY_ROUTE = [("GET", "/", None), *MARKETER_ONLY, ("GET", "/files/{version}", None), ("GET", "/queue", None)]
+REVIEWER_ROUTES = [  # covered in depth by test_reviewer.py
+    ("GET", "/queue", None),
+    ("GET", "/review/{sub}", None),
+    ("POST", "/flags/{flag}/decision", {"decision": "not_an_issue"}),
+    ("POST", "/review/{sub}/decide", {"decision": "approved"}),
+]
+
+EVERY_ROUTE = [("GET", "/", None), *MARKETER_ONLY, ("GET", "/files/{version}", None),
+               ("GET", "/submissions/{sub}/history", None), *REVIEWER_ROUTES]
 
 
 def route_id(route):

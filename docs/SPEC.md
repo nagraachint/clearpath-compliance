@@ -89,7 +89,7 @@ Integrity rules:
   - A check moves running → done or running → failed, once, with `WHERE status = 'running'`. A late answer for a check already marked stale changes nothing.
   - `flags.marketer_note` changes only while its version is a draft. The reviewer columns change only while the submission is in review, checked in the same transaction (`SELECT … FOR UPDATE` on the submission), so a stale tab can't edit a decided ad.
 - **Product, channel and affiliate partner never change** after the submission is created, so every check ran against the right rules.
-- **Every write is logged.** Status changes, notes and decisions each write an `events` row in the same transaction (`flag_note` and `flag_decision` record the value).
+- **Every write is logged.** Status changes, notes and decisions each write an `events` row in the same transaction (`flag_note` and `flag_decision` record the value; the log is append-only, so every note autosave is a row, and history shows only the last of a run of saves by the same person on the same flag and call; `decided` records the decision and comment; check events record the check's ID, so history can show the model, prompt version and rules it used).
 - **A version's flags** are the flags of its done check. If a version has no done check, it shows as "not checked", never as "no flags".
 - **Append-only is enforced by the app**, not by database permissions.
 - **Reviewer-added flags** (stretch) would bring back a nullable `flags.version`.
@@ -120,7 +120,7 @@ draft ──submit──▶ in_review ──approve─────────�
   - failed (outage, timeout, refusal or bad output), in which case the reviewer sees "AI check failed, review manually"
 
   A check that finds the file unreadable or not an ad blocks submit: "We couldn't read this file. Upload a clearer version." The status change is one conditional update (`… WHERE status IN ('draft','changes_requested')`). A double submit gets 409, whichever guard catches it first: the status check before the update, or zero rows updated.
-- **Approve** needs every flag decided and none marked "real issue". To approve anyway, the reviewer changes the flag to "not an issue" with a note; otherwise they request changes.
+- **Approve** needs every flag decided and none marked "real issue". To approve anyway, the reviewer changes the flag to "not an issue" with a note saying why (the server requires a note, which can't be cleared later; the page won't save the flip with the real-issue note still in the box); otherwise they request changes.
 - **Request changes and reject** need a comment, stored in `reviews.comment`.
 - **Decisions** run in `workflow.py` as one transaction: insert the `reviews` row (unique per version), update the status `WHERE status = 'in_review'`, write the event. If either guard fails, the reviewer gets a 409: "Someone already decided this ad. Refresh to see it."
 
@@ -237,9 +237,9 @@ draft ──submit──▶ in_review ──approve─────────�
 | `/` | marketer | My submissions, each with its next step ("Draft: 2 flags to explain", "Changes requested: see feedback") |
 | `/submissions/new` | marketer | Title, product, channel (plus affiliate partner when the channel is affiliate), file or text. Product and channel can't be changed later. "Start from a sample ad" picker over the seed files (injection ad included). |
 | `/submissions/<id>` | marketer | Workspace (below) |
-| `/queue` | reviewer | Throughput strip on top (below). Then in review, oldest first: product, channel, "Resubmission" badge, time waiting, highest severity, flag count, "Manual review" badge for failed checks. Below it, "Recently decided". |
+| `/queue` | reviewer | Throughput strip on top (below), with "Start reviewing" opening the oldest ad. Then in review, oldest first: product, channel, submitter, "Resubmission" badge, time waiting, highest severity, flag count, "Manual review" badge for failed checks. Below it, "Recently decided"; each row opens the version that was decided, read-only if a newer one exists. |
 | `/review/<id>` | reviewer | Review page (below) |
-| `/submissions/<id>/history` | both | Event log |
+| `/submissions/<id>/history` | both | Event log, oldest first. Check rows show the model, prompt version and rule versions. Flags are named by number, since several can share a rule. Reviewers don't see events on drafts in progress; marketers see the reviewer's flag calls on a version once it's decided. |
 | `/files/<version_id>` | both | Permission check, then a signed link |
 | `/demo/load` | anyone | Allowed only when no ads are waiting for review. Adds a fresh copy of the seeded queue and marketer drafts from fixtures, but not the past week's decisions, so the throughput strip isn't inflated. Deletes nothing and makes no API calls. A Postgres advisory lock plus a re-check of the empty queue stops a double load. |
 
@@ -250,7 +250,7 @@ Every page's header has a "Switch user" menu and the line "Demo: no real sign-in
 **Marketer workspace, top to bottom:**
 1. Reviewer feedback, if there is any.
 2. The current draft and its check area, with copy: "Checking your ad against 10 rules. This usually takes under 30 seconds." If the file couldn't be read: "We couldn't read this file. Upload a clearer version."
-3. Flag cards, numbered. Each has two labeled actions:
+3. Flag cards, numbered: quoted flags in the ad's reading order, then visual issues, then missing elements. Both roles see the same numbers. Each card has two labeled actions:
    - "Explain why it's OK". The note saves on change, shows "Saved", and has the placeholder "Why is this OK? The reviewer sees this."
    - "Fix it: upload a new version"
 4. A submit panel: Submit stays disabled, with a live checklist of what's left, e.g. "2 of 3 flags handled. Explain the last flag, or fix it by uploading a new version." It updates out-of-band (`hx-swap-oob`), so Submit unlocks without a reload. The server enforces the same rule on submit (see Statuses); the disabled button only makes it visible.
@@ -260,17 +260,18 @@ A rejected submission is read-only, with a pointer to start a new one. Marketers
 
 **Reviewer page, top to bottom:**
 1. **Slim header:** title, product, channel, "v2, resubmitted", submitter, time waiting, and a History link.
-2. **At most two banners:** one file warning ("AI check failed. Review the original file manually." or "Parts of this file were hard to read. Check the original.") and the "You asked…" resubmission banner.
+2. **At most two banners:** one file warning ("AI check failed. Review the original file manually." — for pasted text, "Check the ad against the rules yourself." — or "Parts of this file were hard to read. Check the original.") and the "You asked…" resubmission banner. If the quote check dropped findings, a notice says how many. When the check failed, the right column lists the rules to check by hand.
 3. **"Caught before submission"**, collapsed, with its headline showing.
 4. **Two columns:**
    - **Left (about 60%), three tabs:** "Ad text" (transcription with numbered highlights and page headings, captioned "AI transcription. Check it against the original file." when the AI wrote it), "Original file", and on a v2 "Changes from v1", which opens first.
-   - **Right (about 40%, scrolls on its own):** flag cards numbered to match the highlights, grouped as "Needs your call", "Missing from the ad" (flags with no quote) and a collapsed "No longer flagged since v1".
+   - **Right (about 40%, scrolls on its own):** flag cards numbered to match the highlights (each number links to its card and back), grouped as "Needs your call", "Missing from the ad" (code rules that found a required element missing; an AI visual issue has no quote but stays under "Needs your call") and a collapsed "No longer flagged since v1".
      - Each card shows: the rule **name** with its citation on hover, severity, page, quote, the AI's explanation, the suggested fix, and the marketer's note in a visibly different box.
-     - Each card has **Real issue / Not an issue** buttons and "Why? (optional)".
-   - **Decision panel, pinned at the bottom of the right column:** "3 of 4 flags decided", one comment box, and **Approve / Request changes / Reject**.
-     - While any flag is a real issue, Approve is disabled ("Change the real issue to not an issue, or request changes") and Request changes is the primary button.
+     - Each card has **Real issue / Not an issue** buttons and "Why?" (optional, unless overturning a real issue). Calls autosave with the call the page last showed; if another reviewer has changed it since, the save gets a 409. Flipping a real issue to not an issue while the note is still the one it had as a real issue waits for the reviewer to write why. A failed save shows "Not saved".
+   - **Decision panel, pinned at the bottom of the right column:** "3 of 4 flags decided", one comment box, and **Approve / Request changes / Reject**. The page is one viewport tall, so the panel is always on screen.
+     - While any flag is a real issue, Approve is disabled ("Approval blocked. Resolve the confirmed issue or request changes.", under the count) and Request changes is the primary button.
+     - A decision waits for any flag call still saving, like the marketer's Submit.
      - After a decision, the next ad in the queue opens ("Decide and open next"); the queue link stays in the header.
-     - Reject says: "Final. The marketer can't resubmit this ad."
+     - Reject asks first: "Reject this ad? This is final: the marketer can't resubmit it."
 5. **Clean ad:** "The AI found no issues. Read the ad before approving."
 
 **Empty queue:** "Nothing waiting for review." with a "Load fresh demo ads" button.

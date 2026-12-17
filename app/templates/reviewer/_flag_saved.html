@@ -1,0 +1,4 @@
+{% from "reviewer/_decision.html" import status, buttons %}
+<small class="saved">Saved</small>
+{{ status(state, oob=True) }}
+{{ buttons(state, oob=True) }}

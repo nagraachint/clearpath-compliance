@@ -1,0 +1,17 @@
+{# One flag's finding, shared by the marketer and reviewer pages. Needs flag, n and version. #}
+{% set rv = flag.rule_version %}
+<header>
+  <strong>{% if marked is defined and n in marked %}<a href="#q-{{ n }}">{{ n }}.</a>{% else %}{{ n }}.{% endif %}
+    <span title="{{ rv.citation }}">{{ rv.rule.name }}</span></strong>
+  <span class="status">{{ rv.severity | label }} severity{% if flag.page and version.page_count and version.page_count > 1 %} · page {{ flag.page }}{% endif %}</span>
+</header>
+{% if flag.quote %}
+<blockquote>{{ flag.quote }}</blockquote>
+{% if not flag.quote_verified %}<p><small class="warn">Quote not verified: check the original file.</small></p>{% endif %}
+{% elif flag is missing %}
+<p><small class="warn">Missing from the ad.</small></p>
+{% else %}
+<p><small class="warn">Visual issue: check the original file.</small></p>
+{% endif %}
+<p>{{ flag.explanation }}</p>
+{% if flag.suggested_fix %}<p><small><strong>Suggested fix:</strong> {{ flag.suggested_fix }}</small></p>{% endif %}
