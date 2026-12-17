@@ -1,17 +1,33 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon, logo, initials %}
+{% block body_class %}login-page{% endblock %}
 {% block content %}
-<h1>Sign in</h1>
-<p>Marketers check their ads against compliance rules before submitting. Compliance reviews them in one queue.</p>
-<p><small>Demo sign-in: pick a user. Real sign-in is a next step.</small></p>
-{% for user in users %}
-<form method="post" action="{{ url_for('auth.login_as') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="user_id" value="{{ user.id }}">
-  <button type="submit" class="{{ 'secondary' if user.role == 'marketer' else '' }}">
-    {{ user.name }}, {{ 'Compliance reviewer' if user.role == 'reviewer' else 'Marketer' }}
-  </button>
-</form>
-{% else %}
-<p>No users yet. Run <code>flask seed</code>.</p>
-{% endfor %}
+{% set ABOUT = {
+  'reviewer': 'Work the review queue: the ad with linked flags, version comparison, a call on each flag, and the decision.',
+  'marketer': 'Upload an ad, see what the AI check flags, explain or fix each flag, then submit it for review.',
+} %}
+<section class="login-card">
+  {{ logo(40) }}
+  <h1>Sign in to ClearPath</h1>
+  <p>Marketers check their ads against compliance rules before submitting. Compliance reviews them in one queue.</p>
+  <p class="login-label"><strong>Demo accounts</strong><small>Demo sign-in: pick a user. Real sign-in is a next step.</small></p>
+  <div class="accounts">
+  {% for user in users %}
+  <form method="post" action="{{ url_for('auth.login_as') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="user_id" value="{{ user.id }}">
+    <button type="submit" class="account">
+      <span class="avatar avatar-lg avatar-{{ user.role }}" aria-hidden="true">{{ initials(user.name) }}</span>
+      <span class="account-text">
+        <span class="account-name">{{ user.name }}, {{ 'Compliance reviewer' if user.role == 'reviewer' else 'Marketer' }}</span>
+        <span class="account-about">{{ ABOUT[user.role] }}</span>
+      </span>
+      {{ icon('chevron-right', 18) }}
+    </button>
+  </form>
+  {% else %}
+  <p>No users yet. Run <code>flask seed</code>.</p>
+  {% endfor %}
+  </div>
+</section>
 {% endblock %}

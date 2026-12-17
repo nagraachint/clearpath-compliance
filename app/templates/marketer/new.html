@@ -1,10 +1,16 @@
 {% extends "base.html" %}
 {% block body_class %}narrow{% endblock %}
+{% from "_icons.html" import icon %}
 {% block content %}
 <a class="back" href="{{ url_for('marketer.home') }}">← My submissions</a>
-<h1>New submission</h1>
+<div class="title-row">
+  <div>
+    <h1>New submission</h1>
+    <p>Upload or paste an ad. The AI check flags likely issues before anyone at compliance sees it.</p>
+  </div>
+</div>
 
-<details {% if not sample %}open{% endif %}>
+<details class="panel samples" {% if not sample %}open{% endif %}>
   <summary>Start from a sample ad</summary>
   <ul>
     {% for key, s in samples.items() %}
@@ -16,7 +22,7 @@
 
 {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
 
-<form method="post" action="{{ url_for('marketer.create') }}" enctype="multipart/form-data" data-busy>
+<form class="panel" method="post" action="{{ url_for('marketer.create') }}" enctype="multipart/form-data" data-busy>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if sample and sample.file %}<input type="hidden" name="sample" value="{{ sample.key }}">{% endif %}
 
@@ -41,7 +47,7 @@
   <label id="affiliate-field" {% if form.channel != 'affiliate' %}hidden{% endif %}>Affiliate partner
     <input name="affiliate_partner" value="{{ form.affiliate_partner or '' }}" placeholder="e.g. LoanCompare Blog">
   </label>
-  <p><small>Product and channel decide which rules apply, so they can't be changed later.</small></p>
+  <p class="form-hint"><small>Product and channel decide which rules apply, so they can't be changed later.</small></p>
 
   <fieldset>
     <legend>The ad</legend>
@@ -57,7 +63,7 @@
     {% endif %}
   </fieldset>
 
-  <button type="submit">Upload and check</button>
+  <button type="submit">{{ icon('upload', 16) }}Upload and check</button>
   <p class="busy-message" hidden>Checking your ad against ClearPath's rules. {{ CHECK_WAIT }}</p>
 </form>
 {% endblock %}

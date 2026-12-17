@@ -6,8 +6,9 @@
 {% else %}<a class="back" href="{{ url_for('marketer.home') }}">← My submissions</a>{% endif %}
 <hgroup>
   <h1>History</h1>
-  <p><a href="{{ url_for('reviewer.review', sub_id=sub.id) if g.user.role == 'reviewer' else url_for('marketer.workspace', sub_id=sub.id) }}">{{ sub.title }}</a></p>
+  <p>Oldest first. <a href="{{ url_for('reviewer.review', sub_id=sub.id) if g.user.role == 'reviewer' else url_for('marketer.workspace', sub_id=sub.id) }}">{{ sub.title }}</a></p>
 </hgroup>
+<div class="table-card">
 <table class="history">
   <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
   <tbody>
@@ -19,7 +20,7 @@
   <tr>
     <td>{{ e.created_at | when }}</td>
     <td>{{ e.actor.name }}</td>
-    <td>
+    <td><span class="ev ev-{{ e.action }}" aria-hidden="true"></span>
       {% if e.action == 'created' %}Created the submission: {{ d.product | label }}, {{ d.channel | label }}
       {% elif e.action == 'uploaded' %}Uploaded Draft {{ v.seq }} ({{ d.content_type }})
       {% elif e.action in ('check_done', 'check_failed') %}
@@ -41,4 +42,5 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}
