@@ -57,3 +57,11 @@ def test_history_folds_check_details(client, login, users, monkeypatch):
     html = client.get(f"/submissions/{sub.id}/history").get_data(as_text=True)
     assert "<summary>Check details</summary>" in html and "← My submissions" in html
     assert "claude-test · prompt abcdef12" in html and "GUARANTEED_APPROVAL v" in html
+
+
+def test_add_to_feedback_only_while_the_version_is_undecided(client, login, users, ad):
+    sub = ad()
+    login(users.priya)
+    assert 'id="quote-to-comment"' in client.get(f"/review/{sub.id}").get_data(as_text=True)
+    decide(sub, users.priya, latest_submitted(sub).id, "changes_requested", "Add the APR.")
+    assert 'id="quote-to-comment"' not in client.get(f"/review/{sub.id}").get_data(as_text=True)

@@ -515,3 +515,10 @@ table.history details small { display: block; color: var(--muted); font-family: 
   .title-row [role=button] { white-space: nowrap; }
   .queue-table td:first-child { width: auto; }
 }
+
+/* "Add to feedback" on selected ad text (review page). */
+.quote-pop { position: fixed; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; max-width: 16rem; }
+.quote-pop button { margin: 0; padding: 0.3rem 0.7rem; font-size: 0.8rem; font-weight: 500; color: #fff; background: var(--navy); border: 0; border-radius: 6px; box-shadow: var(--shadow-md); }
+.quote-pop button:hover, .quote-pop button:focus-visible { background: var(--teal); }
+.quote-pop .error:empty { display: none; }
+.quote-pop .error { padding: 0.3rem 0.5rem; font-size: 0.75rem; text-align: center; background: var(--surface); border: 1px solid var(--red-200); border-radius: 6px; box-shadow: var(--shadow-sm); }

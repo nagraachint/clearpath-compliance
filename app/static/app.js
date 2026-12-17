@@ -237,3 +237,60 @@ document.addEventListener("change", (e) => {
     if (text) text.disabled = e.target.files.length > 0;
   }
 });
+
+// Review page, undecided version only: selecting ad text offers "Add to feedback", which quotes
+// the selection into the decision comment. Plain text only; the number labels before flagged
+// phrases are left out of the quote.
+const quotePop = document.getElementById("quote-to-comment");
+if (quotePop) {
+  const comment = document.querySelector("#decision-panel textarea[name=comment]");
+  const popError = quotePop.querySelector(".error");
+  let quote = "";
+  const hidePop = () => { quotePop.hidden = true; popError.textContent = ""; quote = ""; };
+  const selectedQuote = () => {
+    const sel = document.getSelection();
+    if (!sel.rangeCount || sel.isCollapsed) return null;
+    const range = sel.getRangeAt(0);
+    const start = range.startContainer.parentElement?.closest(".ad-text");
+    if (!start || start.closest("[hidden]") || !start.contains(range.endContainer)) return null;
+    const frag = range.cloneContents();
+    frag.querySelectorAll("a.n").forEach((a) => a.remove());
+    const text = frag.textContent.replace(/\s+/g, " ").trim();
+    return text ? { text, rect: range.getBoundingClientRect() } : null;
+  };
+  document.addEventListener("selectionchange", () => {
+    const found = selectedQuote();
+    if (!found) return hidePop();
+    if (found.text === quote && !quotePop.hidden) return;
+    quote = found.text;
+    popError.textContent = "";
+    quotePop.hidden = false;
+    const { rect } = found;
+    const above = rect.top - quotePop.offsetHeight - 8;
+    quotePop.style.top = `${above > 8 ? above : rect.bottom + 8}px`;
+    quotePop.style.left = `${Math.max(8, Math.min(rect.left + rect.width / 2 - quotePop.offsetWidth / 2,
+      window.innerWidth - quotePop.offsetWidth - 8))}px`;
+  });
+  // Keep the selection when the button is pressed.
+  quotePop.addEventListener("mousedown", (e) => e.preventDefault());
+  quotePop.querySelector("button").addEventListener("click", () => {
+    if (!quote) return;
+    const existing = comment.value.replace(/\s+$/, "");
+    const value = `${existing}${existing ? "\n" : ""}“${quote}” `;
+    if (value.length > comment.maxLength) {
+      popError.textContent = `Too long to add: the comment is limited to ${comment.maxLength.toLocaleString()} characters.`;
+      return;
+    }
+    comment.value = value;
+    comment.dispatchEvent(new Event("input", { bubbles: true }));
+    document.getSelection().removeAllRanges();
+    hidePop();
+    comment.focus();
+    comment.setSelectionRange(value.length, value.length);
+    comment.scrollTop = comment.scrollHeight;
+  });
+  // A click elsewhere doesn't always clear the selection (or fire selectionchange).
+  document.addEventListener("mousedown", (e) => { if (!quotePop.contains(e.target)) hidePop(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") hidePop(); });
+  document.addEventListener("scroll", () => { if (!quotePop.hidden) hidePop(); }, true);
+}

@@ -161,4 +161,10 @@
     {% endif %}
   </aside>
 </div>
+{% if deciding %}
+<div id="quote-to-comment" class="quote-pop" hidden>
+  <button type="button">Add to feedback</button>
+  <small class="error" role="alert"></small>
+</div>
+{% endif %}
 {% endblock %}
