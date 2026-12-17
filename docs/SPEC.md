@@ -89,7 +89,7 @@ Integrity rules:
   - A check moves running → done or running → failed, once, with `WHERE status = 'running'`. A late answer for a check already marked stale changes nothing.
   - `flags.marketer_note` changes only while its version is a draft. The reviewer columns change only while the submission is in review, checked in the same transaction (`SELECT … FOR UPDATE` on the submission), so a stale tab can't edit a decided ad.
 - **Product, channel and affiliate partner never change** after the submission is created, so every check ran against the right rules.
-- **Every write is logged.** Status changes, notes and decisions each write an `events` row in the same transaction (`flag_note` and `flag_decision` record the value; a reviewer's note autosaves fold into their last `flag_decision` row while the call is unchanged; `decided` records the decision and comment; check events record the check's ID, so history can show the model, prompt version and rules it used).
+- **Every write is logged.** Status changes, notes and decisions each write an `events` row in the same transaction (`flag_note` and `flag_decision` record the value; the log is append-only, so every note autosave is a row, and history shows only the last of a run of saves by the same person on the same flag and call; `decided` records the decision and comment; check events record the check's ID, so history can show the model, prompt version and rules it used).
 - **A version's flags** are the flags of its done check. If a version has no done check, it shows as "not checked", never as "no flags".
 - **Append-only is enforced by the app**, not by database permissions.
 - **Reviewer-added flags** (stretch) would bring back a nullable `flags.version`.
@@ -239,7 +239,7 @@ draft ──submit──▶ in_review ──approve─────────�
 | `/submissions/<id>` | marketer | Workspace (below) |
 | `/queue` | reviewer | Throughput strip on top (below), with "Start reviewing" opening the oldest ad. Then in review, oldest first: product, channel, submitter, "Resubmission" badge, time waiting, highest severity, flag count, "Manual review" badge for failed checks. Below it, "Recently decided"; each row opens the version that was decided, read-only if a newer one exists. |
 | `/review/<id>` | reviewer | Review page (below) |
-| `/submissions/<id>/history` | both | Event log, oldest first. Check rows show the model, prompt version and rule versions. Flags are named by number, since several can share a rule. Reviewers don't see events on drafts in progress; marketers see the reviewer's flag calls once the ad is decided. |
+| `/submissions/<id>/history` | both | Event log, oldest first. Check rows show the model, prompt version and rule versions. Flags are named by number, since several can share a rule. Reviewers don't see events on drafts in progress; marketers see the reviewer's flag calls on a version once it's decided. |
 | `/files/<version_id>` | both | Permission check, then a signed link |
 | `/demo/load` | anyone | Allowed only when no ads are waiting for review. Adds a fresh copy of the seeded queue and marketer drafts from fixtures, but not the past week's decisions, so the throughput strip isn't inflated. Deletes nothing and makes no API calls. A Postgres advisory lock plus a re-check of the empty queue stops a double load. |
 

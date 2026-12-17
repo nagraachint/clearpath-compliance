@@ -280,19 +280,9 @@ def decide_flag(flag, user, decision, note, shown=None):
     # reviewer writes why; here a note can't tell which call it explains, so it only has to exist.
     if decision == "not_an_issue" and not note and was_real_issue(flag):
         raise WorkflowError(NEEDS_NOTE)
-    note_only = decision == flag.reviewer_decision
     flag.reviewer_decision, flag.reviewer_note = decision, note
     flag.reviewed_by, flag.reviewed_at = user.id, now()
-    details = dict(flag_id=str(flag.id), decision=decision, note=note)
-    last = db.session.scalars(db.select(Event).where(Event.submission_id == sub.id)
-                              .order_by(Event.created_at.desc()).limit(1)).first()
-    # Typing a note autosaves every pause: fold those into one history row. Only note edits fold,
-    # never a change of call: was_real_issue reads past calls from the log.
-    if note_only and last and last.action == "flag_decision" and last.actor_id == user.id and (
-            last.details.get("flag_id"), last.details.get("decision")) == (str(flag.id), decision):
-        last.details, last.created_at = details, now()
-    else:
-        _log(sub, user, "flag_decision", version, **details)
+    _log(sub, user, "flag_decision", version, flag_id=str(flag.id), decision=decision, note=note)
     db.session.commit()
 
 

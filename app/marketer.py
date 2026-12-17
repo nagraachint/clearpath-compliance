@@ -220,6 +220,22 @@ def file(version_id):
         abort(503)
 
 
+def latest_of_each_edit(events):
+    """Notes autosave as the person types, and the log keeps every save. History shows only the last
+    of a run: same person, same flag, same call, with nothing else logged in between."""
+    shown, last = [], {}
+    for e in reversed(events):
+        if e.action in ("flag_note", "flag_decision"):
+            key = (e.action, e.actor_id, e.details.get("decision"))
+            if last.get(e.details.get("flag_id")) == key:
+                continue
+            last[e.details.get("flag_id")] = key
+        else:
+            last.clear()
+        shown.append(e)
+    return shown[::-1]
+
+
 @bp.get("/submissions/<uuid:sub_id>/history")
 @require_role("marketer", "reviewer")
 def history(sub_id):
@@ -231,7 +247,10 @@ def history(sub_id):
         db.select(Event).where(Event.submission_id == sub.id).order_by(Event.created_at, Event.id)
     ) if e.version_id is None or versions[e.version_id].seq <= visible]
     if g.user.role == "marketer" and sub.status == "in_review":
-        events = [e for e in events if e.action != "flag_decision"]  # the reviewer's calls show once they decide
+        # The reviewer's calls on the version in review show once they decide; earlier versions' stay.
+        pending = workflow.latest_submitted(sub).id
+        events = [e for e in events if not (e.action == "flag_decision" and e.version_id == pending)]
+    events = latest_of_each_edit(events)
     checks = {str(c.id): c for v in sub.versions for c in v.checks}
     # Several flags can share a rule, so name them by their number on the page too.
     flags = {str(f.id): (n, f) for c in checks.values() for n, f in enumerate(workflow.ordered_flags(c), 1)}

@@ -187,30 +187,28 @@ def test_overturning_works_when_the_note_is_typed_before_the_click(users, sessio
     assert (flag.reviewer_decision, flag.reviewer_note) == ("not_an_issue", "Legal confirmed the claim.")
 
 
-def test_note_autosaves_fold_into_one_history_row_but_calls_dont(users, session, ad):
-    sub = ad()
-    [flag] = flags_of(sub)
-    decide_flag(flag, users.priya, "real_issue", None)
-    decide_flag(flag, users.priya, None, "Clear")
-    decide_flag(flag, users.priya, None, "Clear promise.")
-    decide_flag(flag, users.priya, "not_an_issue", "Legal confirmed it.")
-    decide_flag(flag, users.priya, None, "Legal confirmed it in writing.")
-    events = session.query(Event).filter_by(submission_id=sub.id, action="flag_decision").order_by(Event.created_at).all()
-    assert [(e.details["decision"], e.details["note"]) for e in events] == [
-        ("real_issue", "Clear promise."), ("not_an_issue", "Legal confirmed it in writing.")]
-    with pytest.raises(WorkflowError, match="Say in the note"):  # the real-issue call is still in the log
-        decide_flag(flag, users.priya, None, "")
-
-
-def test_another_reviewers_note_gets_its_own_history_row(users, session, ad):
+def test_history_keeps_every_autosave_but_shows_the_last_of_each_run(client, login, users, session, ad):
     sub = ad()
     [flag] = flags_of(sub)
     sam = User(email=f"sam-{uuid.uuid4().hex[:8]}@test.example", name="Sam Test", role="reviewer")
     session.add(sam)
     session.flush()
-    decide_flag(flag, users.priya, "not_an_issue", "Fine.")
-    decide_flag(flag, sam, None, "Fine, checked the terms.")
-    assert session.query(Event).filter_by(submission_id=sub.id, action="flag_decision").count() == 2
+    decide_flag(flag, users.priya, "real_issue", None)
+    decide_flag(flag, users.priya, None, "Clear")
+    decide_flag(flag, users.priya, None, "Clear promise.")
+    decide_flag(flag, users.priya, "not_an_issue", "Legal confirmed it.")
+    decide_flag(flag, users.priya, None, "Legal confirmed it in writing.")
+    decide_flag(flag, sam, None, "Checked the terms too.")
+    assert session.query(Event).filter_by(submission_id=sub.id, action="flag_decision").count() == 6  # append-only
+
+    login(users.priya)
+    html = page(client, f"/submissions/{sub.id}/history")
+    rows = [line for line in html.split("<tr>") if "Marked flag 1" in line]
+    assert len(rows) == 3
+    assert "a real issue: Clear promise." in rows[0] and "Clear</td>" not in html
+    assert "not an issue: Legal confirmed it in writing." in rows[1] and "Sam Test" in rows[2]
+    with pytest.raises(WorkflowError, match="Say in the note"):  # the real-issue call is still in the log
+        decide_flag(flag, users.priya, None, "")
 
 
 def test_a_stale_page_cant_put_back_an_old_call(client, login, users, session, ad):
@@ -501,6 +499,22 @@ def test_marketers_see_the_reviewers_flag_calls_only_after_the_decision(client, 
     assert "Still a guarantee." not in page(client, f"/submissions/{sub.id}/history")
     decide(sub, users.priya, workflow.latest_submitted(sub).id, "changes_requested", "Remove the guarantee.")
     assert "Still a guarantee." in page(client, f"/submissions/{sub.id}/history")
+
+
+def test_earlier_flag_calls_stay_in_history_while_a_resubmission_is_reviewed(client, login, users, session, ad):
+    sub = ad()
+    [flag] = flags_of(sub)
+    decide_flag(flag, users.priya, "real_issue", "Still a guarantee.")
+    decide(sub, users.priya, workflow.latest_submitted(sub).id, "changes_requested", "Remove the guarantee.")
+    v2 = add_version(sub, users.maya, text="Apply today. 7.99% APR.")
+    checked(session, users.maya, v2, "Apply today. 7.99% APR.", ("Apply today.",), flag.rule_version)
+    submit(sub, users.maya)
+    [flag2] = flags_of(sub)
+    decide_flag(flag2, users.priya, "not_an_issue", "Fine on v2.")
+
+    login(users.maya)
+    html = page(client, f"/submissions/{sub.id}/history")
+    assert "Still a guarantee." in html and "Fine on v2." not in html
 
 
 def test_history_is_owner_only_for_marketers(client, login, users, ad):
