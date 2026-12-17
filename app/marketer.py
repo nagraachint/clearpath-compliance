@@ -9,7 +9,7 @@ from flask import (Blueprint, abort, flash, g, redirect, render_template, reques
 from . import files, workflow
 from .auth import require_role
 from .checker import pipeline
-from .files import UploadError
+from .files import StorageError, UploadError
 from .models import CHANNELS, PRODUCTS, Flag, Review, Submission, Version, db
 from .workflow import EDITABLE, WorkflowError, draft_state
 
