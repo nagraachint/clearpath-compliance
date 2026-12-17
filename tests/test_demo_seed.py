@@ -253,3 +253,16 @@ def _ids(demo):
     for v in demo.values():
         out += list(v) if isinstance(v, tuple) else [v]
     return [s.id for s in out]
+
+
+def test_step6_comparison_on_seeded_data(demo):
+    from app.checker.compare import GONE, NEW, STILL, caught_before, compare_versions
+    sub = demo["queue_resubmission"]
+    compared = compare_versions(sub, sub.versions[1])
+    assert compared.flags.counts == {GONE: 1, STILL: 1, NEW: 1} and compared.text_changed
+    assert compared.flags.for_key("UNSUPPORTED_SUPERLATIVE").status == STILL
+
+    sub = demo["queue_with_drafts"]
+    caught = caught_before(sub, sub.versions[-1])
+    # By rule: 3 caught on the drafts. The throughput strip counts the same drafts' 5 flags one by one.
+    assert caught.headline == "2 drafts, 3 issues caught, 1 no longer flagged, 2 explained"
