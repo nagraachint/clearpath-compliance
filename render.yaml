@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: clearpath-compliance
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    preDeployCommand: flask db upgrade
+    # Threaded workers: a 30-60s AI check shouldn't block other requests.
+    startCommand: gunicorn "app:create_app()" -k gthread --workers 2 --threads 8 --timeout 180
+    healthCheckPath: /healthz
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-5
+      - key: CHECKS_PER_USER_PER_HOUR
+        value: "30"

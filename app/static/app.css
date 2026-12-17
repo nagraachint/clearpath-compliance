@@ -1,0 +1,12 @@
+.demo-banner {
+  margin: 0;
+  padding: 0.35rem 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  background: #fff4d6;
+  color: #6b4e00;
+}
+
+form + form {
+  margin-top: 0.5rem;
+}

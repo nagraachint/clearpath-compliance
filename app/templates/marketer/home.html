@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>My submissions</h1>
+{% for s in submissions %}
+<article>
+  <strong>{{ s.title }}</strong>
+  <small>{{ s.product.replace('_', ' ') }} · {{ s.channel.replace('_', ' ') }} · {{ s.status.replace('_', ' ') }}</small>
+</article>
+{% else %}
+<p>No submissions yet.</p>
+{% endfor %}
+{% endblock %}

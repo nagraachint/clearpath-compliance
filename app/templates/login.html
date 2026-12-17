@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Sign in</h1>
+<p>Marketers check their ads against compliance rules before submitting. Compliance reviews them in one queue.</p>
+<p><small>Demo sign-in: pick a user. Real sign-in is a next step.</small></p>
+{% for user in users %}
+<form method="post" action="{{ url_for('auth.login_as') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="user_id" value="{{ user.id }}">
+  <button type="submit" class="{{ 'secondary' if user.role == 'marketer' else '' }}">
+    {{ user.name }}, {{ 'Compliance reviewer' if user.role == 'reviewer' else 'Marketer' }}
+  </button>
+</form>
+{% else %}
+<p>No users yet. Run <code>flask seed</code>.</p>
+{% endfor %}
+{% endblock %}
