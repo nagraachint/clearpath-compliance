@@ -16,8 +16,9 @@
       <ul><li><a href="{{ url_for('marketer.home') }}" class="contrast"><strong>ClearPath Marketing Review</strong></a></li></ul>
       {% if g.user %}
       <ul>
-        {% if g.user.role == 'reviewer' %}<li><a href="{{ url_for('reviewer.queue') }}">Queue</a></li>{% endif %}
-        <li>{{ g.user.name }} <small>({{ g.user.role }})</small></li>
+        {% if g.user.role == 'reviewer' %}<li><a href="{{ url_for('reviewer.queue') }}"{% if request.endpoint == 'reviewer.queue' %} class="current" aria-current="page"{% endif %}>Queue</a></li>
+        {% else %}<li><a href="{{ url_for('marketer.home') }}"{% if request.endpoint == 'marketer.home' %} class="current" aria-current="page"{% endif %}>My submissions</a></li>{% endif %}
+        <li><small>{{ g.user.name }} ({{ g.user.role }})</small></li>
         <li><a href="{{ url_for('auth.login') }}">Switch user</a></li>
       </ul>
       {% endif %}
