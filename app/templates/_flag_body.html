@@ -3,7 +3,8 @@
 <header>
   <strong>{% if marked is defined and n in marked %}<a href="#q-{{ n }}">{{ n }}.</a>{% else %}{{ n }}.{% endif %}
     <span title="{{ rv.citation }}">{{ rv.rule.name }}</span></strong>
-  <span class="status">{{ rv.severity | label }} severity{% if flag.page and version.page_count and version.page_count > 1 %} · page {{ flag.page }}{% endif %}</span>
+  <span class="status severity-{{ rv.severity }}">{{ rv.severity | label }} severity</span>
+  {% if flag.page and version.page_count and version.page_count > 1 %}<small class="meta">Page {{ flag.page }}</small>{% endif %}
 </header>
 {% if flag.quote %}
 <blockquote>{{ flag.quote }}</blockquote>
@@ -14,4 +15,4 @@
 <p><small class="warn">Visual issue: check the original file.</small></p>
 {% endif %}
 <p>{{ flag.explanation }}</p>
-{% if flag.suggested_fix %}<p><small><strong>Suggested fix:</strong> {{ flag.suggested_fix }}</small></p>{% endif %}
+{% if flag.suggested_fix %}<p class="fix"><small><strong>Suggested fix:</strong> {{ flag.suggested_fix }}</small></p>{% endif %}

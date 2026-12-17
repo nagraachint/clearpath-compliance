@@ -1,7 +1,9 @@
 {% extends "base.html" %}
-{% block body_class %}narrow{% endblock %}
+{% block body_class %}history-page{% endblock %}
 {% block content %}
 {% set decided = {'approved': 'Approved', 'changes_requested': 'Requested changes on', 'rejected': 'Rejected'} %}
+{% if g.user.role == 'reviewer' %}<a class="back" href="{{ url_for('reviewer.queue') }}">← Back to queue</a>
+{% else %}<a class="back" href="{{ url_for('marketer.home') }}">← My submissions</a>{% endif %}
 <hgroup>
   <h1>History</h1>
   <p><a href="{{ url_for('reviewer.review', sub_id=sub.id) if g.user.role == 'reviewer' else url_for('marketer.workspace', sub_id=sub.id) }}">{{ sub.title }}</a></p>
@@ -24,8 +26,10 @@
         {% if e.action == 'check_done' %}Checked Draft {{ v.seq }}: {{ d.flags }} flag{{ 's' if d.flags != 1 }}
         {% else %}Check failed on Draft {{ v.seq }} ({{ d.error_code | label }}){% endif %}
         {% set c = checks.get(d.check_id) %}
-        {% if c %}<br><small>{{ c.model or 'No model response' }} · prompt {{ (c.prompt_sha or 'unknown')[:8] }} · rules:
-          {% for rv in c.rule_versions | sort(attribute='rule.key') %}{{ rv.rule.key }} v{{ rv.number }}{{ ', ' if not loop.last }}{% endfor %}</small>{% endif %}
+        {% if c %}<details><summary>Check details</summary>
+          <small>Model: {{ c.model or 'No model response' }} · prompt {{ (c.prompt_sha or 'unknown')[:8] }}</small>
+          <small>Rules: {% for rv in c.rule_versions | sort(attribute='rule.key') %}{{ rv.rule.key }} v{{ rv.number }}{{ ', ' if not loop.last }}{% endfor %}</small>
+        </details>{% endif %}
       {% elif e.action == 'flag_note' %}Explained {{ name }}: {{ d.note or '(note cleared)' }}
       {% elif e.action == 'submitted' %}Submitted Draft {{ v.seq }} as v{{ d.number }}{% if d.check_status == 'failed' %}, with the AI check failed (manual review){% endif %}
       {% elif e.action == 'flag_decision' %}

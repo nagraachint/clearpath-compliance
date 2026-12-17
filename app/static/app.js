@@ -144,13 +144,75 @@ window.addEventListener("pageshow", (e) => {
 });
 
 // Tabs on the review page.
-document.addEventListener("click", (e) => {
-  const tab = e.target.closest("[role=tab]");
-  if (!tab) return;
+function showTab(panelId) {
+  const tab = document.querySelector(`[role=tab][aria-controls="${panelId}"]`);
+  if (!tab) return; // no tab bar: the panel is always shown
   tab.closest("[role=tablist]").querySelectorAll("[role=tab]").forEach((t) => {
     t.setAttribute("aria-selected", t === tab);
     document.getElementById(t.getAttribute("aria-controls")).hidden = t !== tab;
   });
+}
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest("[role=tab]");
+  if (tab) showTab(tab.getAttribute("aria-controls"));
+});
+
+// Linked highlighting, review page: clicking a flag card lights up its phrase in the ad text
+// (switching to that tab), and clicking a phrase lights up and focuses its card. The ad text has
+// a number label (a.n#q-N) before the marks of quote N. Overlapping quotes split into several
+// marks, so a phrase is the run of marks after its label; where quotes overlap that's approximate.
+const isLabel = (node) => node?.nodeType === 1 && node.matches("a.n");
+const isMark = (node) => node?.nodeType === 1 && node.tagName === "MARK";
+function phraseOf(n) {
+  const label = document.getElementById(`q-${n}`);
+  if (!label) return [];
+  const parts = [label];
+  let node = label.nextSibling;
+  while (isLabel(node)) node = node.nextSibling; // several quotes can start at the same word
+  while (isMark(node)) { parts.push(node); node = node.nextSibling; }
+  return parts;
+}
+function flagOfMark(mark) {
+  let node = mark.previousSibling;
+  while (node && !isLabel(node)) node = node.previousSibling;
+  return node ? node.id.slice(2) : null;
+}
+function linkFlag(n, from) {
+  document.querySelectorAll(".ad-text .active, .flag-list .flag.active").forEach((el) => el.classList.remove("active"));
+  const card = document.getElementById(`flag-${n}`);
+  const phrase = phraseOf(n);
+  card?.classList.add("active");
+  phrase.forEach((el) => el.classList.add("active"));
+  if (from === "card") {
+    if (!phrase.length) return; // a missing element or visual issue: nothing to point at
+    showTab("tab-text");
+    phrase[phrase.length > 1 ? 1 : 0].scrollIntoView({ block: "center", behavior: "smooth" });
+  } else if (card) {
+    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const call = card.querySelector("input[name=decision]:checked") ?? card.querySelector("input[name=decision]");
+    if (call) call.focus({ preventScroll: true });
+    else { card.tabIndex = -1; card.focus({ preventScroll: true }); }
+  }
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".review-grid")) return;
+  const phrase = e.target.closest(".ad-text a.n, .ad-text mark");
+  if (phrase) {
+    e.preventDefault();
+    const n = isLabel(phrase) ? phrase.id.slice(2) : flagOfMark(phrase);
+    if (n) linkFlag(n, "phrase");
+    return;
+  }
+  const toCard = e.target.closest('a[href^="#flag-"]'); // "flag 2" links on the Changes tab
+  if (toCard) {
+    e.preventDefault();
+    linkFlag(toCard.getAttribute("href").slice(6), "phrase");
+    return;
+  }
+  const card = e.target.closest(".flag-list article.flag[id^=flag-]");
+  if (!card || e.target.closest('form, textarea, input, label, button, a:not([href^="#q-"])')) return;
+  e.preventDefault();
+  linkFlag(card.id.slice(5), "card");
 });
 
 document.addEventListener("htmx:responseError", (e) => {

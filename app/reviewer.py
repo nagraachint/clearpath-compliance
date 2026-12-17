@@ -8,6 +8,7 @@ from sqlalchemy import func
 
 from . import demo_seed, workflow
 from .auth import require_role
+from .checker.compare import caught_before, compare_versions
 from .checker.verify import find_span
 from .marketer import problem
 from .models import DISPLAY_TZ, Check, Flag, Review, Submission, Version, db, now
@@ -143,6 +144,8 @@ def render_review(sub, state, comment="", error=None, status=200):
         "reviewer/review.html", sub=sub, state=state, version=version, pages=pages, marked=marked, groups=groups,
         decision=db.session.scalars(db.select(Review).where(Review.version_id == version.id)).first(),
         asked=asked, deciding=deciding, current=current, comment=comment, error=error,
+        compared=compare_versions(sub, version), caught=caught_before(sub, version),
+        numbers={f.id: n for n, f in numbered},
     ), status
 
 

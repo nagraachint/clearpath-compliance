@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% from "reviewer/_decision.html" import status, buttons %}
+{% from "reviewer/_compare.html" import summary, prior, changes_tab, STATUS %}
 {% block body_class %}review-page{% endblock %}
 {% block content %}
 {% set check = state.check %}
 {% set has_file = version.content_type != 'text' %}
+{% set default_tab = 'changes' if compared else ('text' if pages or not has_file else 'file') %}
+<a class="back" href="{{ url_for('reviewer.queue') }}">← Back to queue</a>
 <hgroup>
   <h1>{{ sub.title }}</h1>
   <p>{{ sub.product | label }} · {{ sub.channel | label }}{% if sub.affiliate_partner %} · {{ sub.affiliate_partner }}{% endif %}
@@ -21,8 +24,17 @@
 {% if state.checked and check.dropped_flag_count %}
 <p class="notice">The AI raised {{ check.dropped_flag_count }} more {{ 'finding' if check.dropped_flag_count == 1 else 'findings' }} it couldn't back with a quote from the ad, so {{ 'it was' if check.dropped_flag_count == 1 else 'they were' }} left out. Read the whole ad, not just the flags.</p>
 {% endif %}
-{% if asked and asked.comment %}
-<p class="notice">You asked: “{{ asked.comment }}”</p>
+{% if compared %}
+<p class="notice">{% if asked and asked.comment %}{% set said = asked.comment.strip() %}You asked: “{{ said }}”{{ '' if said[-1:] in ('.', '!', '?') else '.' }} {% endif %}{{ summary(compared) }}</p>
+{% endif %}
+
+{% if caught %}
+<section class="caught" aria-label="Caught before submission">
+  {% for draft, flag in caught.injections %}
+  <p class="notice error"><strong>{{ flag.rule_version.rule.name }}</strong> on Draft {{ draft.seq }}{% if flag.quote %}: “{{ flag.quote }}”{% endif %}</p>
+  {% endfor %}
+  <p><small><strong>Caught before submission:</strong> {{ caught.headline }}.</small></p>
+</section>
 {% endif %}
 
 {% if decision %}
@@ -34,13 +46,17 @@
 
 <div class="review-grid">
   <section class="ad-column">
-    {% if has_file %}
+    {% if has_file or compared %}
     <div role="tablist" class="tabs">
-      <button type="button" role="tab" aria-controls="tab-text" aria-selected="{{ 'true' if pages else 'false' }}">Ad text</button>
-      <button type="button" role="tab" aria-controls="tab-file" aria-selected="{{ 'false' if pages else 'true' }}">Original file</button>
+      {% if compared %}<button type="button" role="tab" aria-controls="tab-changes" aria-selected="{{ (default_tab == 'changes') | lower }}">Changes from v{{ compared.previous.number }}</button>{% endif %}
+      <button type="button" role="tab" aria-controls="tab-text" aria-selected="{{ (default_tab == 'text') | lower }}">Ad text</button>
+      {% if has_file %}<button type="button" role="tab" aria-controls="tab-file" aria-selected="{{ (default_tab == 'file') | lower }}">Original file</button>{% endif %}
     </div>
     {% endif %}
-    <div id="tab-text" role="tabpanel" {% if has_file and not pages %}hidden{% endif %}>
+    {% if compared %}
+    <div id="tab-changes" role="tabpanel">{{ changes_tab(compared, numbers, has_file) }}</div>
+    {% endif %}
+    <div id="tab-text" role="tabpanel" {% if default_tab != 'text' %}hidden{% endif %}>
       {% if pages and check.text_source == 'ai_transcription' %}
       <p><small class="warn">AI transcription. Check it against the original file.</small></p>
       {% endif %}
@@ -52,7 +68,7 @@
       {% endfor %}
     </div>
     {% if has_file %}
-    <div id="tab-file" role="tabpanel" {% if pages %}hidden{% endif %}>
+    <div id="tab-file" role="tabpanel" {% if default_tab != 'file' %}hidden{% endif %}>
       {% if version.content_type == 'image' %}
       <img class="original" src="{{ url_for('marketer.file', version_id=version.id) }}" alt="The submitted ad">
       {% else %}
@@ -66,7 +82,7 @@
 
   <aside class="flag-column">
     <div class="flag-list">
-    {% if state.checked and not state.flags %}
+    {% if state.checked and not state.flags and not check.dropped_flag_count %}
     <p class="notice">The AI found no issues. Read the ad before approving.</p>
     {% elif check and not state.checked %}
     <h2>Rules to check</h2>
@@ -78,8 +94,11 @@
     {% for title, items in groups if items %}
     <h2>{{ title }}</h2>
     {% for n, flag in items %}
+    {% set change = compared.flags.for_key(flag.rule_version.rule.key) if compared else none %}
     <article class="flag severity-{{ flag.rule_version.severity }}" id="flag-{{ n }}">
+      {% if change %}<span class="badge badge-{{ change.status }} change-badge">{{ STATUS[change.status] }}</span>{% endif %}
       {% include "_flag_body.html" %}
+      {% if change and change.status == 'still' %}{% for f in change.previous %}{{ prior(f, compared.previous.number) }}{% endfor %}{% endif %}
       {% if flag.marketer_note %}<p class="marketer-note"><small>Marketer's note:</small> {{ flag.marketer_note }}</p>{% endif %}
       {% if deciding %}
       <form class="decide" data-save autocomplete="off"
@@ -102,6 +121,18 @@
     </article>
     {% endfor %}
     {% endfor %}
+
+    {% if compared and compared.flags.of('gone') %}
+    <details class="gone">
+      <summary>No longer flagged since v{{ compared.previous.number }} ({{ compared.flags.of('gone') | length }})</summary>
+      {% for change in compared.flags.of('gone') %}
+      <article class="flag">
+        <strong>{{ change.name }}</strong>
+        {% for f in change.previous %}{{ prior(f, compared.previous.number) }}{% endfor %}
+      </article>
+      {% endfor %}
+    </details>
+    {% endif %}
     </div>
 
     {% if deciding %}
