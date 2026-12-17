@@ -8,7 +8,7 @@ services:
     buildCommand: pip install -r requirements.txt
     # seed is idempotent: users + new rule versions only. Never --reset here.
     preDeployCommand: flask db upgrade && flask seed
-    # Threaded workers: a 30-60s AI check shouldn't block other requests.
+    # Threaded workers: an AI check (usually under 30s, up to 150s) shouldn't block other requests.
     startCommand: gunicorn "app:create_app()" -k gthread --workers 2 --threads 8 --timeout 180
     healthCheckPath: /healthz
     envVars:

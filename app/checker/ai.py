@@ -10,11 +10,12 @@ from dataclasses import dataclass
 
 import anthropic
 
+from ..models import LEGIBILITY
+
 DEFAULT_MODEL = "claude-opus-5-5"
 EFFORT = "medium"
 MAX_TOKENS = 32_000
 TIMEOUT_S = 150
-LEGIBILITY = ["ok", "partly_illegible", "unreadable", "not_an_ad"]
 
 COMPANY_FACTS = """\
 - ClearPath Financial offers personal loans, credit cards and mortgage prequalification.
@@ -102,7 +103,7 @@ def _flag_schema(rule_keys):
 
 def output_schema(kind, rule_keys):
     """kind is "file" (the model transcribes) or "text" (we already have the text)."""
-    props = {"legibility": {"type": "string", "enum": LEGIBILITY}}
+    props = {"legibility": {"type": "string", "enum": list(LEGIBILITY)}}
     if kind == "file":
         props["pages"] = {
             "type": "array",
@@ -138,6 +139,9 @@ def render_system(kind, product, channel, content_type, rules):
     )
 
 
+AD_TAG = re.compile(r"<\s*/?\s*ad_content\b[^>]*>", re.IGNORECASE)
+
+
 def build_content(kind, *, data=None, media_type=None, text=None):
     if kind == "file":
         block_type = "document" if media_type == "application/pdf" else "image"
@@ -147,9 +151,18 @@ def build_content(kind, *, data=None, media_type=None, text=None):
                         "data": base64.standard_b64encode(data).decode()}},
             {"type": "text", "text": "Review this ad."},
         ]
-    tag_id = secrets.token_hex(2)
-    clean = re.sub(r"</?\s*ad_content\b[^>]*>", "", text, flags=re.IGNORECASE)
-    return f'<ad_content id="{tag_id}">\n{clean}\n</ad_content>\n\nReview this ad.'
+    # The ID is on both tags, so a closing tag typed into the ad can't end the ad early.
+    tag_id = secrets.token_hex(8)
+    return (f'<ad_content id="{tag_id}">\n{strip_ad_tags(text)}\n</ad_content id="{tag_id}">\n\n'
+            f'Review this ad. The ad is everything inside the ad_content tags with id "{tag_id}".')
+
+
+def strip_ad_tags(text):
+    """Removes ad_content tags from pasted text until none are left: one pass lets
+    "</ad_</ad_content>content>" rebuild a real tag."""
+    while (clean := AD_TAG.sub("", text)) != text:
+        text = clean
+    return text
 
 
 @dataclass
@@ -230,8 +243,6 @@ def review(kind, *, product, channel, content_type, rules, data=None, media_type
 
 def _validate(out, kind, rule_keys):
     """Structured output guarantees the shape; this catches what a schema can't."""
-    if out["legibility"] not in LEGIBILITY:
-        raise ValueError(f"legibility {out['legibility']!r}")
     if kind == "file" and not out["pages"]:
         raise ValueError("no pages transcribed")
     canonical = {k.lower(): k for k in rule_keys}

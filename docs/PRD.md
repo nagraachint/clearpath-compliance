@@ -123,7 +123,7 @@ If the AI check fails, the marketer sees an error and can retry. They can still 
     - upload type and size checks
     - no secrets in the repo
     - AI calls limited per user per hour
-    - a "Shared demo. Use fictional content only." line on every page
+    - a "Demo: no real sign-in. Anyone with this link can see what you upload." line on every page
 
 If behind schedule, cut in this order:
 1. The "caught before submission" summary shrinks to counts only

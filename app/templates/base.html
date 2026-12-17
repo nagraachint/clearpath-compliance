@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,12 +7,13 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>
-  <p class="demo-banner">Shared demo. Use fictional content only.</p>
+<body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>
+  <p class="demo-banner">Demo: no real sign-in. Anyone with this link can see what you upload.</p>
   <header class="container">
     <nav>
-      <ul><li><strong>ClearPath Marketing Review</strong></li></ul>
+      <ul><li><a href="{{ url_for('marketer.home') }}" class="contrast"><strong>ClearPath Marketing Review</strong></a></li></ul>
       {% if g.user %}
       <ul>
         <li>{{ g.user.name }} <small>({{ g.user.role }})</small></li>
@@ -22,6 +23,10 @@
     </nav>
   </header>
   <main class="container">
+    <div id="error-banner" class="notice error" role="alert" hidden></div>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="notice{% if category == 'error' %} error{% endif %}"{% if category == 'error' %} role="alert"{% endif %}>{{ message }}</p>
+    {% endfor %}
     {% block content %}{% endblock %}
   </main>
 </body>

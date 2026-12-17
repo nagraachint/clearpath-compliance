@@ -1,0 +1,44 @@
+# Sample ads: the "Start from a sample ad" picker and the checker eval both read this file.
+# expected: one entry per flag the checker should raise. quote is a substring the flag's
+# quote must contain; missing-element and visual rules have none.
+
+- key: fine_print
+  title: "Social ad: 5.99% personal loans"
+  product: personal_loan
+  channel: social
+  file: ads/fine_print.png
+  expected:
+    - rule: UNSUPPORTED_SUPERLATIVE
+      quote: lowest rates anywhere
+    - rule: DISCLOSURE_NOT_CONSPICUOUS
+
+- key: prequal_email
+  title: "Email: you're pre-approved"
+  product: personal_loan
+  channel: email
+  text: |
+    Subject: Maya, you're pre-approved!
+
+    Good news: you're pre-approved for a ClearPath personal loan of up to $25,000.
+    Your money is ready. Click below to claim your funds today.
+
+    Fixed rates from 7.99% APR to 35.99% APR. Loan amounts from $5,000 to $25,000.
+
+    [Claim my $25,000]
+  expected:
+    - rule: PREQUAL_AS_APPROVAL
+      quote: pre-approved
+
+- key: clean_loan
+  title: "Landing page: check your rate"
+  product: personal_loan
+  channel: landing_page
+  text: |
+    Personal loans from $5,000 to $50,000
+
+    Fixed rates from 8.49% APR to 35.99% APR. Check your rate in minutes with no impact
+    to your credit score. Checking your rate uses a soft credit pull; applying uses a
+    hard pull. All loans are subject to credit approval.
+
+    ClearPath Financial, Inc.
+  expected: []

@@ -15,7 +15,8 @@ def load_user():
 
 
 def require_role(*roles):
-    """Role check for a route. Ownership checks stay in the route, where the object is loaded."""
+    """Role check only. Routes check ownership after loading the object (403 before any work);
+    workflow.py checks it again before changing state."""
     def decorator(view):
         @wraps(view)
         def wrapped(*args, **kwargs):
