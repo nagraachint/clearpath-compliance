@@ -10,3 +10,76 @@
 form + form {
   margin-top: 0.5rem;
 }
+
+/* Marketer pages are one column; long lines are slow to read. */
+.narrow .container { max-width: 880px; }
+
+.title-row, .sub-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.title-row { margin-bottom: var(--pico-spacing); }
+.title-row h1 { margin: 0; }
+legend { font-weight: 600; }
+
+.notice {
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.4rem;
+  background: #eef4ff;
+  color: #1d3b6b;
+}
+.notice.error {
+  background: #fdecec;
+  color: #8a1c1c;
+}
+
+.status {
+  font-size: 0.85rem;
+  white-space: nowrap;
+  padding: 0.15rem 0.6rem;
+  border-radius: 1rem;
+  background: #eef0f3;
+}
+.status-in_review { background: #eef4ff; }
+.status-draft, .status-changes_requested { background: #fff4d6; }
+.status-approved { background: #e6f6ec; }
+.status-rejected { background: #fdecec; }
+
+.ad-preview img {
+  max-width: min(100%, 540px);
+  border: 1px solid #ddd;
+}
+.ad-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  padding: 0.8rem;
+}
+
+.flag {
+  border-left: 4px solid #999;
+}
+.flag.severity-high { border-left-color: #c62828; }
+.flag.severity-medium { border-left-color: #e0a000; }
+.flag.severity-low { border-left-color: #5c7cfa; }
+.flag header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.fix-it a[role=button] { padding: 0.35rem 0.8rem; font-size: 0.9rem; }
+.warn { color: #8a5a00; }
+.saved { color: #2e7d32; margin-right: 1rem; }
+.marketer-note {
+  background: #f6f3ff;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.4rem;
+}
+
+.checklist { list-style: none; padding: 0; margin-bottom: 0.75rem; }
+.checklist li { list-style: none; }
+.submit-panel button[disabled] { cursor: not-allowed; }
+p[aria-busy="true"] { white-space: normal; }
+#error-banner { position: sticky; top: 0.5rem; z-index: 10; }

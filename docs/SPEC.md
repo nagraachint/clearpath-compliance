@@ -84,6 +84,7 @@ events            submission → submissions · version → versions (nullable) 
 
 Integrity rules:
 - **Write-once rows.** The app never deletes rows and never updates `rule_versions`, `reviews` or `events`. These are the only updates:
+  - `submissions.status` moves only along the status diagram, in `workflow.py`, with a conditional update. `updated_at` changes with each new version and status change.
   - `versions.number` and `submitted_at` are set once, at submit.
   - A check moves running → done or running → failed, once, with `WHERE status = 'running'`. A late answer for a check already marked stale changes nothing.
   - `flags.marketer_note` changes only while its version is a draft. The reviewer columns change only while the submission is in review, checked in the same transaction (`SELECT … FOR UPDATE` on the submission), so a stale tab can't edit a decided ad.
@@ -118,26 +119,25 @@ draft ──submit──▶ in_review ──approve─────────�
   - done, readable, with a `marketer_note` on every flag
   - failed (outage, timeout, refusal or bad output), in which case the reviewer sees "AI check failed, review manually"
 
-  A check that finds the file unreadable or not an ad blocks submit: "We couldn't read this file. Upload a clearer version." The status change is one conditional update (`… WHERE status IN ('draft','changes_requested')`). Zero rows updated means 409, which stops a double submit.
+  A check that finds the file unreadable or not an ad blocks submit: "We couldn't read this file. Upload a clearer version." The status change is one conditional update (`… WHERE status IN ('draft','changes_requested')`). A double submit gets 409, whichever guard catches it first: the status check before the update, or zero rows updated.
 - **Approve** needs every flag decided and none marked "real issue". To approve anyway, the reviewer changes the flag to "not an issue" with a note; otherwise they request changes.
 - **Request changes and reject** need a comment, stored in `reviews.comment`.
 - **Decisions** run in `workflow.py` as one transaction: insert the `reviews` row (unique per version), update the status `WHERE status = 'in_review'`, write the event. If either guard fails, the reviewer gets a 409: "Someone already decided this ad. Refresh to see it."
 
 ## Check pipeline (`checker/pipeline.py`)
 
-**Upload and check are one action.** The upload request waits for the check while the page shows a spinner. If the page is reloaded mid-check, it reads `checks.status` and polls every 3 seconds until the check finishes. The button disables itself after one click, and an `htmx:responseError` handler shows a banner.
+**Upload and check are one action.** The upload request waits for the check while the page shows a spinner. If the page is reloaded mid-check, it reads `checks.status` and polls every 3 seconds until the check finishes. The button disables itself after one click. Uploads are plain form posts; for HTMX requests (note autosave, polling) an `htmx:responseError` handler shows a banner.
 
 1. **Rate limit.** If the user has triggered `CHECKS_PER_USER_PER_HOUR` checks in the last hour, show inline: "You've run 30 checks this hour. You can run another at 3:42 pm."
 2. **One live check per version.**
-   - A check is allowed only if the version has no checks, or only failed ones. A check still running after 3 minutes is marked failed (`stale`) first.
+   - A check is allowed only if the version has no checks, or only failed ones. A check still running after 3 minutes is marked failed (`stale`) first. Pages that show checks run the same sweep, so a check whose request died (a deploy, a crash) can't block its draft.
    - Commit the running row **before** calling the API. A try/except marks it failed on any error.
    - Record in `check_rule_versions` the rules that apply to this product and content type.
 3. **Get the text the model didn't write, where possible:**
    - Pasted text: used as-is.
    - Text-based PDF: `pypdf` extracts each page's text, and the model doesn't transcribe it.
    - Image or scanned PDF: the AI transcribes it, and we accept the limitation.
-   - Images are resized to at most 2,576 px on the long edge and kept under 5 MB before sending. The original is kept for display.
-   - Images taller than 3:1 are rejected with "upload long pages as a PDF".
+   - Images are rotated per EXIF, flattened onto white if transparent, resized to at most 2,576 px on the long edge, and kept under 5 MB measured as base64 (PNG, then JPEG at falling quality). The original is kept for display.
 4. **One AI call** (`checker/ai.py`):
    - **Settings:** `CLAUDE_MODEL` (default `claude-opus-5-5`), effort `medium` set explicitly, adaptive thinking with display `summarized` (the summary is saved in `raw_response` for debugging), `max_tokens` 32k, streaming, client `timeout=150`, `max_retries=0` (the retry button is the retry).
    - **No refusal fallback, so no beta header.** Ad review should rarely trigger a safety refusal. When one happens, the check fails and goes to manual review like any other failure. `checks.model` still stores `response.model`.
@@ -151,16 +151,16 @@ draft ──submit──▶ in_review ──approve─────────�
      - `rule_key` is an enum of the AI rules sent, compared case-insensitively.
      - `legibility` is `ok | partly_illegible | unreadable | not_an_ad`. `unreadable` or `not_an_ad` leaves the check done with no flags and blocks submit until a readable version is uploaded. `partly_illegible` shows the reviewer a warning to check the original file.
      - There's no confidence field (it isn't calibrated) and no reasoning field.
-   - **Message:** the file block first, then "Review this ad." Pasted text goes inside a random-ID tag (`<ad_content id="k3f9">`), with any `ad_content` tag text removed from the content. Product, channel and content type go in the **system prompt**, never next to the content.
+   - **Message:** the file block first, then "Review this ad." Pasted text goes inside a tag with a random 16-hex-digit ID on both the opening and closing tag (`<ad_content id="…">…</ad_content id="…">`), and the instruction names the ID. `ad_content` tags in the content are removed repeatedly until none are left, since one pass lets nested tags rebuild a real one. Quotes are verified against this stripped text, the text the model saw. Product, channel and content type go in the **system prompt**, never next to the content.
    - **Prompt version:** `prompt_sha` is the hash of the system prompt plus the schema.
-5. **Code rules** (`checker/code_rules.py`) run on the page text.
+5. **Code rules** (`checker/code_rules.py`) run on the page text. For pasted text that's the raw text, before tags are stripped, so `AI_DIRECTED_TEXT` still sees them.
 6. **Verify** (`checker/verify.py`):
    - **Normalize both sides** with the same function: NFKC; lowercase; collapse whitespace; curly quotes → straight; dashes → `-`; `…` → `...`; strip zero-width characters and soft hyphens; join hyphenated line breaks.
    - **Map back.** Keep a position map from normalized text to the original, so the same function returns the exact span for `<mark>`.
    - **Check:** the rule key is valid, and the quote is found on the stated page. If it isn't there, search every page and correct the page number.
    - **By the rule's `quote_policy`:**
      - `required`: drop the flag if the quote isn't found.
-     - `optional` (DISCLOSURE_NOT_CONSPICUOUS): an empty quote is allowed, and the flag is labeled "Visual issue: check the original file".
+     - `optional` (DISCLOSURE_NOT_CONSPICUOUS): an empty quote is allowed, and the flag is labeled "Visual issue: check the original file". A quote that isn't found is discarded and the flag kept the same way: the rule is about how the disclosure looks, so a garbled quote doesn't make it false.
      - `keep_unverified` (INSTRUCTIONS_TO_REVIEWER): the flag is kept, labeled "Quote not verified". It fails closed.
    - **Count drops** in `dropped_flag_count`.
 7. **Finish.** Save the flags, mark the check done, and record the model, effort, `prompt_sha`, `build_sha`, `stop_reason`, tokens and latency. There's no dedupe step: overlapping quotes can be two different issues, and the prompt already keeps the AI off what code checks.
@@ -243,13 +243,13 @@ draft ──submit──▶ in_review ──approve─────────�
 | `/files/<version_id>` | both | Permission check, then a signed link |
 | `/demo/load` | anyone | Allowed only when no ads are waiting for review. Adds a fresh copy of the seeded queue and marketer drafts from fixtures, but not the past week's decisions, so the throughput strip isn't inflated. Deletes nothing and makes no API calls. A Postgres advisory lock plus a re-check of the empty queue stops a double load. |
 
-Every page's header has a "Switch user" menu and the line "Shared demo. Use fictional content only."
+Every page's header has a "Switch user" menu and the line "Demo: no real sign-in. Anyone with this link can see what you upload."
 
 **Throughput strip** (top of the queue, from `reviews`, `versions` and `flags`): ads waiting, decided today, median time from submit to decision over the last 7 days, and issues caught before submission over the last 7 days. Seeded numbers are labeled as demo data.
 
 **Marketer workspace, top to bottom:**
 1. Reviewer feedback, if there is any.
-2. The current draft and its check area, with copy: "Checking your ad against 10 rules. This usually takes 30–60 seconds." If the file couldn't be read: "We couldn't read this file. Upload a clearer version."
+2. The current draft and its check area, with copy: "Checking your ad against 10 rules. This usually takes under 30 seconds." If the file couldn't be read: "We couldn't read this file. Upload a clearer version."
 3. Flag cards, numbered. Each has two labeled actions:
    - "Explain why it's OK". The note saves on change, shows "Saved", and has the placeholder "Why is this OK? The reviewer sees this."
    - "Fix it: upload a new version"
@@ -280,12 +280,12 @@ A rejected submission is read-only, with a pointer to start a new one. Marketers
 - **Upload checks** (written in step 3, with `files.py`):
   - type detected from the file's first bytes, with no libmagic: `\x89PNG` → png, `\xff\xd8\xff` → jpg, `%PDF-` → pdf
   - `MAX_CONTENT_LENGTH` of 11 MB, so oversized uploads get a 413 before they're read
-  - images up to 10 MB, resized before the API call
+  - images up to 10 MB and 25 megapixels, fully decoded at upload (a truncated file fails here, not mid-check), and no taller than 3:1 ("upload long pages as a PDF")
   - PDFs of 5 pages or fewer
   - pasted text of 20,000 characters or fewer
 - **Storage:** sha256 computed on the server. Path: `submissions/{submission_id}/{version_id}.{ext}` in a private bucket. The Supabase service key never leaves the server.
 - **Highlighting:** take the span from `verify.find_span` on the raw text, then escape each piece separately (`escape(before) + <mark> + escape(match) + </mark> + escape(after)`). Escaping first would break quotes containing `'`, `"` or `&`.
-- **CSRF:** on from step 1 via Flask-WTF, with `<body hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>` so HTMX buttons outside forms work.
+- **CSRF:** on from step 1 via Flask-WTF, with `<body hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>` so HTMX buttons outside forms work. Tokens last the session (`WTF_CSRF_TIME_LIMIT=None`), so an idle tab doesn't expire after an hour; a failed token shows "This page expired. Refresh it and try again."
 - **Cookies:** the session cookie is HttpOnly, Secure and SameSite=Lax, with `SECRET_KEY` from the environment.
 - **Secrets:** `.env` goes in `.gitignore` in the first commit. `.env.example` lists variable names only.
 - **Spend:** set a spend limit in the Anthropic console as a backstop to the rate limit.

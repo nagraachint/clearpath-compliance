@@ -1,12 +1,19 @@
 {% extends "base.html" %}
+{% block body_class %}narrow{% endblock %}
 {% block content %}
-<h1>My submissions</h1>
-{% for s in submissions %}
-<article>
-  <strong>{{ s.title }}</strong>
-  <small>{{ s.product.replace('_', ' ') }} · {{ s.channel.replace('_', ' ') }} · {{ s.status.replace('_', ' ') }}</small>
+<div class="title-row">
+  <h1>My submissions</h1>
+  <a href="{{ url_for('marketer.new') }}" role="button">New submission</a>
+</div>
+{% for sub, step in rows %}
+<article class="sub-row">
+  <div>
+    <a href="{{ url_for('marketer.workspace', sub_id=sub.id) }}"><strong>{{ sub.title }}</strong></a><br>
+    <small>{{ sub.product | label }} · {{ sub.channel | label }}{% if sub.affiliate_partner %} · {{ sub.affiliate_partner }}{% endif %}</small>
+  </div>
+  <span class="status status-{{ sub.status }}">{{ step }}</span>
 </article>
 {% else %}
-<p>No submissions yet.</p>
+<p>No submissions yet. <a href="{{ url_for('marketer.new') }}">Check your first ad</a>, or <a href="{{ url_for('marketer.new') }}">start from a sample</a>.</p>
 {% endfor %}
 {% endblock %}

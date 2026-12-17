@@ -4,7 +4,7 @@
 {% for s in waiting %}
 <article>
   <strong>{{ s.title }}</strong>
-  <small>{{ s.product.replace('_', ' ') }} · {{ s.channel.replace('_', ' ') }}</small>
+  <small>{{ s.product | label }} · {{ s.channel | label }}</small>
 </article>
 {% else %}
 <p>Nothing waiting for review.</p>

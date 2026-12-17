@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import CheckConstraint, Index, MetaData, UniqueConstraint, Uuid, text
@@ -22,6 +23,7 @@ CONTENT_TYPES = ("image", "pdf", "text")
 CHECK_STATUSES = ("running", "done", "failed")
 TEXT_SOURCES = ("pasted", "pdf_text_layer", "ai_transcription")
 LEGIBILITY = ("ok", "partly_illegible", "unreadable", "not_an_ad")
+UNREADABLE = ("unreadable", "not_an_ad")
 ERROR_CODES = ("timeout", "provider_error", "refusal", "max_tokens", "invalid_response", "stale")
 FLAG_SOURCES = ("code", "ai")
 FLAG_DECISIONS = ("real_issue", "not_an_issue")
@@ -29,6 +31,9 @@ REVIEW_DECISIONS = ("approved", "changes_requested", "rejected")
 RULE_KINDS = ("code", "ai")
 QUOTE_POLICIES = ("required", "optional", "keep_unverified")
 SEVERITIES = ("high", "medium", "low")
+
+
+DISPLAY_TZ = ZoneInfo("America/New_York")
 
 
 def now():
@@ -155,6 +160,10 @@ class Check(db.Model):
     version = db.relationship("Version", back_populates="checks")
     flags = db.relationship("Flag", back_populates="check")
     rule_versions = db.relationship("RuleVersion", secondary=check_rule_versions)
+
+    @property
+    def unreadable(self):
+        return self.legibility in UNREADABLE
 
 
 class Flag(db.Model):
