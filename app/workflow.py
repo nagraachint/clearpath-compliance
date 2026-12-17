@@ -14,6 +14,8 @@ from .models import (CHANNELS, FLAG_DECISIONS, PRODUCTS, REVIEW_DECISIONS, SEVER
 log = logging.getLogger(__name__)
 EDITABLE = ("draft", "changes_requested")
 DECIDED = "Someone already decided this ad. Refresh to see it."
+NEEDS_NOTE = "Say in the note why this isn't an issue. It was marked a real issue."
+CALL_CHANGED = "Another reviewer changed this flag. Refresh to see their call."
 DECIDED_AS = {"approved": "Approved", "changes_requested": "Requested changes on", "rejected": "Rejected"}
 
 
@@ -234,8 +236,8 @@ class ReviewState:
     @property
     def approve_blocker(self):
         if self.real_issues:
-            return ("Change the real issue to not an issue, or request changes." if self.real_issues == 1 else
-                    "Change the real issues to not an issue, or request changes.")
+            return ("Approval blocked. Resolve the confirmed issue or request changes." if self.real_issues == 1 else
+                    "Approval blocked. Resolve the confirmed issues or request changes.")
         if self.decided < len(self.flags):
             return "Decide every flag before approving."
         return None
@@ -252,23 +254,44 @@ def review_state(sub):
     return state
 
 
-def decide_flag(flag, user, decision, note):
-    """Saves a reviewer's call on one flag. decision None keeps the current one (a note-only save)."""
+def decide_flag(flag, user, decision, note, shown=None):
+    """Saves a reviewer's call on one flag. decision None keeps the current one (a note-only save).
+    shown is the call the reviewer's page last showed: if it's no longer current, the page is stale."""
     note = (note or "").strip()[:2000] or None
     if decision is not None and decision not in FLAG_DECISIONS:
         raise WorkflowError("Pick real issue or not an issue.")
-    decision = decision or flag.reviewer_decision
-    if (flag.reviewer_decision, flag.reviewer_note) == (decision, note):
-        return  # an autosave of what's already saved
     version = flag.check.version
     sub = lock_submission(version.submission_id)
+    # Read the flag only now: the lock re-reads it, so a note-only save keeps another reviewer's latest call.
+    decision = decision or flag.reviewer_decision
+    if (flag.reviewer_decision, flag.reviewer_note) == (decision, note):
+        db.session.rollback()
+        return  # an autosave of what's already saved
     current = latest_submitted(sub)
     if sub.status != "in_review" or current is None or current.id != version.id:
         raise WorkflowError(DECIDED, 409)
+    # Every save posts the page's checked call, so without this a stale page would put back an old call.
+    if shown is not None and shown != (flag.reviewer_decision or ""):
+        raise WorkflowError(CALL_CHANGED, 409)
+    # The note says why it's not an issue: not empty, and not the note left from the real-issue call.
+    if decision == "not_an_issue" and was_real_issue(flag) and (
+            not note or (flag.reviewer_decision == "real_issue" and note == flag.reviewer_note)):
+        raise WorkflowError(NEEDS_NOTE)
     flag.reviewer_decision, flag.reviewer_note = decision, note
     flag.reviewed_by, flag.reviewed_at = user.id, now()
     _log(sub, user, "flag_decision", version, flag_id=str(flag.id), decision=decision, note=note)
     db.session.commit()
+
+
+def was_real_issue(flag):
+    """Is or ever was marked a real issue. Checked against the log too, so clearing the note after
+    changing the call doesn't get around the rule."""
+    return flag.reviewer_decision == "real_issue" or db.session.scalar(
+        db.select(Event.id).where(
+            Event.submission_id == flag.check.version.submission_id, Event.action == "flag_decision",
+            Event.details["flag_id"].astext == str(flag.id), Event.details["decision"].astext == "real_issue",
+        ).limit(1)
+    ) is not None
 
 
 def decide(sub, user, version_id, decision, comment):

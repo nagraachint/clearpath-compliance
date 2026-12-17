@@ -87,7 +87,7 @@
           <label><input type="radio" name="decision" value="not_an_issue" {% if flag.reviewer_decision == 'not_an_issue' %}checked{% endif %}> Not an issue</label>
           <span id="saved-{{ flag.id }}" aria-live="polite"></span>
         </div>
-        <label>Why? <small>(optional)</small>
+        <label>Why? <small>(optional, unless you're overturning a real issue)</small>
           <textarea name="note" rows="1" maxlength="2000">{{ flag.reviewer_note or '' }}</textarea>
         </label>
       </form>

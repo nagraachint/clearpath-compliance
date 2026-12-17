@@ -120,7 +120,7 @@ draft ──submit──▶ in_review ──approve─────────�
   - failed (outage, timeout, refusal or bad output), in which case the reviewer sees "AI check failed, review manually"
 
   A check that finds the file unreadable or not an ad blocks submit: "We couldn't read this file. Upload a clearer version." The status change is one conditional update (`… WHERE status IN ('draft','changes_requested')`). A double submit gets 409, whichever guard catches it first: the status check before the update, or zero rows updated.
-- **Approve** needs every flag decided and none marked "real issue". To approve anyway, the reviewer changes the flag to "not an issue" with a note; otherwise they request changes.
+- **Approve** needs every flag decided and none marked "real issue". To approve anyway, the reviewer changes the flag to "not an issue" with a new note saying why (enforced on the server; the note can't be cleared later); otherwise they request changes.
 - **Request changes and reject** need a comment, stored in `reviews.comment`.
 - **Decisions** run in `workflow.py` as one transaction: insert the `reviews` row (unique per version), update the status `WHERE status = 'in_review'`, write the event. If either guard fails, the reviewer gets a 409: "Someone already decided this ad. Refresh to see it."
 
@@ -266,9 +266,9 @@ A rejected submission is read-only, with a pointer to start a new one. Marketers
    - **Left (about 60%), three tabs:** "Ad text" (transcription with numbered highlights and page headings, captioned "AI transcription. Check it against the original file." when the AI wrote it), "Original file", and on a v2 "Changes from v1", which opens first.
    - **Right (about 40%, scrolls on its own):** flag cards numbered to match the highlights (each number links to its card and back), grouped as "Needs your call", "Missing from the ad" (code rules that found a required element missing; an AI visual issue has no quote but stays under "Needs your call") and a collapsed "No longer flagged since v1".
      - Each card shows: the rule **name** with its citation on hover, severity, page, quote, the AI's explanation, the suggested fix, and the marketer's note in a visibly different box.
-     - Each card has **Real issue / Not an issue** buttons and "Why? (optional)".
+     - Each card has **Real issue / Not an issue** buttons and "Why?" (optional, unless overturning a real issue). Calls autosave with the call the page last showed; if another reviewer has changed it since, the save gets a 409.
    - **Decision panel, pinned at the bottom of the right column:** "3 of 4 flags decided", one comment box, and **Approve / Request changes / Reject**. The page is one viewport tall, so the panel is always on screen.
-     - While any flag is a real issue, Approve is disabled ("Change the real issue to not an issue, or request changes", under the count) and Request changes is the primary button.
+     - While any flag is a real issue, Approve is disabled ("Approval blocked. Resolve the confirmed issue or request changes.", under the count) and Request changes is the primary button.
      - A decision waits for any flag call still saving, like the marketer's Submit.
      - After a decision, the next ad in the queue opens ("Decide and open next"); the queue link stays in the header.
      - Reject asks first: "Reject this ad? This is final: the marketer can't resubmit it."

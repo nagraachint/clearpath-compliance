@@ -124,7 +124,8 @@ def review(sub_id):
 def flag_decision(flag_id):
     flag = db.get_or_404(Flag, flag_id)
     try:
-        workflow.decide_flag(flag, g.user, request.form.get("decision"), request.form.get("note"))
+        workflow.decide_flag(flag, g.user, request.form.get("decision"), request.form.get("note"),
+                             request.form.get("shown"))
     except WorkflowError as e:
         db.session.rollback()
         return problem(str(e), e.status)

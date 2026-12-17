@@ -38,6 +38,14 @@ const unsaved = () => [...document.querySelectorAll("[data-save]")].filter((el) 
 const saveAll = () => unsaved().forEach((el) => htmx.trigger(el, "change"));
 document.querySelectorAll("[data-save]").forEach((el) => { el.dataset.saved = valueOf(el); });
 
+// A flag call is saved with the call the page last showed, so the server can refuse a stale page
+// (another reviewer changed the flag since). Kept out of the form so the snapshot above ignores it.
+const callOf = (form) => form.querySelector("input[name=decision]:checked")?.value ?? "";
+document.querySelectorAll("form.decide").forEach((f) => { f.dataset.shown = callOf(f); });
+document.addEventListener("htmx:configRequest", (e) => {
+  if (e.detail.elt.matches("form.decide")) e.detail.parameters.shown = e.detail.elt.dataset.shown;
+});
+
 document.addEventListener("htmx:beforeRequest", (e) => {
   const el = e.detail.elt;
   if (!el.matches("[data-save]")) return;
@@ -51,6 +59,7 @@ document.addEventListener("htmx:afterRequest", (e) => {
   saving.delete(el);
   if (e.detail.successful) {
     el.dataset.saved = el.dataset.sending;
+    if (el.matches("form.decide")) el.dataset.shown = new URLSearchParams(el.dataset.sending).get("decision") ?? "";
     failed.delete(el);
   } else {
     failed.add(el);

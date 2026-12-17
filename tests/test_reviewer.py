@@ -132,7 +132,7 @@ def test_flag_decision_is_saved_logged_and_updates_the_panel(client, login, user
     assert response.status_code == 200
     assert "Saved" in html
     assert 'id="decision-status" class="decision-status" hx-swap-oob="true"' in html
-    assert "Change the real issue to not an issue, or request changes." in html
+    assert "Approval blocked. Resolve the confirmed issue or request changes." in html
     assert 'value="approved" disabled' in html
     session.refresh(flag)
     assert (flag.reviewer_decision, flag.reviewer_note, flag.reviewed_by) == ("real_issue", "Clear promise.", users.priya.id)
@@ -154,6 +154,71 @@ def test_an_unchanged_autosave_writes_no_event(users, session, ad):
     decide_flag(flag, users.priya, "not_an_issue", "Fine.")
     decide_flag(flag, users.priya, "not_an_issue", "Fine.")
     assert session.query(Event).filter_by(submission_id=sub.id, action="flag_decision").count() == 1
+
+
+def test_reclassifying_a_real_issue_needs_a_note(client, login, users, session, ad):
+    sub = ad()
+    [flag] = flags_of(sub)
+    decide_flag(flag, users.priya, "real_issue", None)
+
+    with pytest.raises(WorkflowError, match="Say in the note") as e:
+        decide_flag(flag, users.priya, "not_an_issue", "  ")
+    assert e.value.status == 400
+    login(users.priya)
+    response = client.post(f"/flags/{flag.id}/decision", data={"decision": "not_an_issue", "note": ""}, headers=HX)
+    assert response.status_code == 400 and "Say in the note" in response.get_data(as_text=True)
+    session.refresh(flag)
+    assert flag.reviewer_decision == "real_issue"
+
+    decide_flag(flag, users.priya, "not_an_issue", "Disclosed in the footer.")
+    session.refresh(flag)
+    assert (flag.reviewer_decision, flag.reviewer_note) == ("not_an_issue", "Disclosed in the footer.")
+    with pytest.raises(WorkflowError, match="Say in the note"):  # clearing the note later is refused too
+        decide_flag(flag, users.priya, "not_an_issue", "")
+
+
+def test_overturning_a_real_issue_needs_a_new_note(users, session, ad):
+    sub = ad()
+    [flag] = flags_of(sub)
+    decide_flag(flag, users.priya, "real_issue", "Clear promise.")
+    with pytest.raises(WorkflowError, match="Say in the note"):  # the autosave resends the old note
+        decide_flag(flag, users.priya, "not_an_issue", "Clear promise.")
+    decide_flag(flag, users.priya, "not_an_issue", "Legal confirmed the claim.")
+    session.refresh(flag)
+    assert (flag.reviewer_decision, flag.reviewer_note) == ("not_an_issue", "Legal confirmed the claim.")
+
+
+def test_a_stale_page_cant_put_back_an_old_call(client, login, users, session, ad):
+    sub = ad()
+    [flag] = flags_of(sub)
+    decide_flag(flag, users.priya, "real_issue", None)  # reviewer B's page loads showing this
+    decide_flag(flag, users.priya, "not_an_issue", "Legal confirmed the claim.", shown="real_issue")  # A changes it
+
+    login(users.priya)
+    response = client.post(f"/flags/{flag.id}/decision", headers=HX, data={
+        "decision": "real_issue", "note": "B types a note", "shown": "real_issue"})
+    assert response.status_code == 409 and "Another reviewer changed this flag" in response.get_data(as_text=True)
+    session.refresh(flag)
+    assert (flag.reviewer_decision, flag.reviewer_note) == ("not_an_issue", "Legal confirmed the claim.")
+
+
+def test_a_first_not_an_issue_call_needs_no_note(users, session, ad):
+    sub = ad()
+    [flag] = flags_of(sub)
+    decide_flag(flag, users.priya, "not_an_issue", None)
+    session.refresh(flag)
+    assert flag.reviewer_decision == "not_an_issue"
+
+
+def test_a_note_only_save_keeps_another_reviewers_latest_call(users, session, ad):
+    sub = ad()
+    [flag] = flags_of(sub)  # this request has read the flag: no call yet
+    session.execute(update(Flag).where(Flag.id == flag.id).values(reviewer_decision="real_issue")
+                    .execution_options(synchronize_session=False))  # another reviewer's call lands
+
+    decide_flag(flag, users.priya, None, "Also check the footer.")
+    session.refresh(flag)
+    assert (flag.reviewer_decision, flag.reviewer_note) == ("real_issue", "Also check the footer.")
 
 
 def test_flag_edits_after_a_decision_are_refused(client, login, users, session, ad):
@@ -193,7 +258,7 @@ def test_a_real_issue_saved_by_another_reviewer_mid_request_blocks_approve(users
     session.execute(update(Flag).where(Flag.id == flag.id).values(reviewer_decision="real_issue")
                     .execution_options(synchronize_session=False))  # another reviewer's save lands
 
-    with pytest.raises(WorkflowError, match="Change the real issue"):
+    with pytest.raises(WorkflowError, match="Approval blocked"):
         decide(sub, users.priya, workflow.latest_submitted(sub).id, "approved", None)
 
 
@@ -215,7 +280,7 @@ def test_a_real_issue_blocks_approve_and_the_comment_survives(client, login, use
 
     assert response.status_code == 400
     html = response.get_data(as_text=True)
-    assert "Change the real issue to not an issue, or request changes." in html
+    assert "Approval blocked. Resolve the confirmed issue or request changes." in html
     assert "Looks fine to me</textarea>" in html
     session.refresh(sub)
     assert sub.status == "in_review"
