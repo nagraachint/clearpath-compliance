@@ -360,6 +360,8 @@ def seed_demo(scenarios=QUEUE + DRAFTS + PAST):
     """Adds the scenarios and commits. Returns {scenario name: submission(s)}. Deletes nothing."""
     users = {u.email.split("@")[0]: u for u in db.session.scalars(
         db.select(User).where(User.email.in_([f"{n}@clearpath.example" for n in ("priya", "maya", "jordan")])))}
+    if len(users) < 3:
+        raise DemoRefused("The demo users are missing. Run `flask seed` first.")
     users.update({u.id: u for u in list(users.values())})
     b = Builder(users)
     made = {s.__name__: s(b) for s in scenarios}
@@ -367,12 +369,16 @@ def seed_demo(scenarios=QUEUE + DRAFTS + PAST):
     return made
 
 
+def waiting():
+    return db.session.scalar(db.select(func.count()).where(Submission.status == "in_review"))
+
+
 def load_fresh():
     """The fresh queue and drafts for /demo/load: refused while anything waits for review. Skips
-    the past week's decisions, so the throughput strip isn't inflated."""
+    the past week's decisions, so the throughput strip isn't inflated; the resubmission's v1
+    decision comes with it. A second load waits on the lock, then sees the first one's queue."""
     db.session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK_KEY})
-    waiting = db.session.scalar(db.select(func.count()).where(Submission.status == "in_review"))
-    if waiting:
+    if waiting():
         db.session.rollback()
         raise DemoRefused("Ads are still waiting for review. Load fresh ads once the queue is empty.")
     return seed_demo(QUEUE + DRAFTS)
