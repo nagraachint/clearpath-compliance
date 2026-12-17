@@ -24,10 +24,10 @@ The live demo is seeded with five ads waiting for review, built from recorded mo
 
 1. **Priya Patel, Compliance reviewer.** The queue lists ads oldest first. Click **Start reviewing** to open *Affiliate blog post: paying off debt*, a v2 resubmission. The "Changes from v1" tab shows Priya's earlier comment, a word diff, and each flag as **no longer flagged** (APR fixed), **still flagged** (the "best personal loan" superlative) or **new** ("no credit check needed"). Mark the flags, then request changes. That needs a comment. The next ad opens on its own.
 2. ***Display ad: the best card in America*** hides a prompt injection in the image. The AI flagged it under `INSTRUCTIONS_TO_REVIEWER`, and the code canary `AI_DIRECTED_TEXT` caught it independently. Compare the "Ad text" transcription with the "Original file" tab.
-3. **Switch user to Maya Chen, Marketer.** Maya's draft *Social post: need cash fast (fake closing tag)* has 1 of 3 flags explained. Submit stays disabled, with a checklist of what's left, until every flag on the current draft is explained. Uploading a fixed version runs a new check, and its flags need handling in turn. To check a new ad, go to **New submission** and choose from **Start from a sample ad**. That fills in the form, and **Upload and check** runs a real AI check (capped at 30 per user per hour).
+3. **Switch user to Maya Chen, Marketer.** Maya's draft *Social post: need cash fast (fake closing tag)* has 1 of 3 flags explained. Submit stays disabled, with a checklist of what's left, until every flag on the current draft is explained. Uploading a fixed version runs a new check, and its flags need handling in turn. To check a new ad, go to **New submission** and choose from **Try a sample ad**. That fills in the form, and **Upload and check** runs a real AI check (capped at 30 per user per hour).
 
 Optional, if there's time:
-- ***Social ad: guaranteed approval*** has "Caught before submission" at the top: two earlier drafts and what they were flagged for. Mark `GUARANTEED_APPROVAL` a real issue and Approve disables itself.
+- ***Social ad: guaranteed approval*** has "Caught before submission" at the top: two earlier drafts and what they were flagged for. Mark `GUARANTEED_APPROVAL` a real issue: Approve stays disabled while any flag is marked a real issue.
 - ***Email: is it time to refinance?*** has a failed check (a simulated timeout). It still reached compliance, marked "AI check failed", with the rules to check by hand.
 - ***Landing page: check your rate*** is clean: "The AI found no issues. Read the ad before approving."
 - **Jordan Lee** sees only Jordan's own ads, including a mortgage mailer PDF missing its NMLS ID.
@@ -36,7 +36,7 @@ Once the queue is empty, **Load fresh demo ads** adds a fresh copy of the queue 
 
 ## How the workflow saves reviewer time
 
-- Each flag gives the rule, explanation and suggested fix. Where the issue is in the text, it quotes it with the page, and its number links to a highlight on the ad. Missing disclosures (no APR, NMLS ID or Equal Housing statement) and visual-only findings such as unreadable fine print have nothing to highlight. They're grouped separately or labeled "Visual issue: check the original file".
+- Each flag gives the rule, explanation and suggested fix. Where the issue is in the text, it quotes it with the page, and its number links to a highlight on the ad. A missing APR is highlighted on the rate or payment that triggered it. A missing NMLS ID or Equal Housing statement, and visual-only findings such as unreadable fine print, have nothing to highlight. They're grouped separately or labeled "Visual issue: check the original file".
 - Every flag has been fixed or explained before the ad reaches compliance. Their note sits on the flag card, so the reviewer reads the explanation instead of starting an email thread.
 - A resubmission shows only what changed: the reviewer's own comment, the word diff and the flag comparison. The reviewer doesn't re-read the whole ad from scratch.
 - The review page fits one screen with the decision panel pinned. "Decide and open next" removes the trip back to the queue.
@@ -167,7 +167,7 @@ python scripts/eval_checker.py
 
 ## Security and limitations
 
-- **Login is demo-only.** The sign-in page lists demo accounts instead of asking for credentials. Anyone with the link can use any of them and see what's uploaded, and every page's header says so ("Demo: no real sign-in"). Roles and ownership are still enforced on the server for every route.
+- **Login is demo-only.** The sign-in page lists demo accounts instead of asking for credentials. Anyone with the link can use any of them and see what's uploaded, and every page's header carries a "Shared demo" badge saying so and asking for fictional data only. Roles and ownership are still enforced on the server for every route.
 - In place: CSRF on every POST, HttpOnly/Secure/SameSite session cookies, file type checks by magic bytes, size and page limits, a private bucket with short-lived signed links, a per-user hourly cap on AI checks, and no secrets in the repo.
 - Append-only history relies on the app. A database user with write access could alter it.
 - The eval is a 12-ad smoke test on the development set. There's no held-out set yet.
