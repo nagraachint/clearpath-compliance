@@ -1,0 +1,66 @@
+{# Version comparison pieces for the review page. #}
+{% set STATUS = {'new': 'New', 'still': 'Still flagged', 'gone': 'No longer flagged',
+                 'not_checked': 'Not checked', 'not_compared': 'Not compared'} %}
+
+{% macro summary(c) -%}
+{% set prev, cur = 'v' ~ c.previous.number, 'v' ~ (c.previous.number + 1) %}
+{%- if not c.flags.current_checked -%}
+{{ cur }} wasn't checked, so there's no telling which {{ prev }} flags are fixed. Check by hand.
+{%- elif not c.flags.previous_checked -%}
+{{ prev }} wasn't checked, so its flags can't be compared.
+{%- else -%}
+{% set k = c.flags.counts %}{{ k.gone }} no longer flagged, {{ k.still }} still flagged, {{ k.new }} new.
+{%- endif %}
+{%- endmacro %}
+
+{# A flag from an earlier version: what it quoted, and the reviewer's call on it. #}
+{% macro prior(flag, number) %}
+<div class="prior">
+  <small>v{{ number }}:</small>
+  {% if flag.quote %}“{{ flag.quote }}”{% elif flag is missing %}<em>missing from the ad</em>{% else %}<em>visual issue</em>{% endif %}
+  {% if flag.reviewer_decision %}
+  <br><small><strong>Reviewer: {{ flag.reviewer_decision | label }}</strong>{% if flag.reviewer_note %}: {{ flag.reviewer_note }}{% endif %}</small>
+  {% elif flag.marketer_note %}
+  <br><small>Marketer's note: {{ flag.marketer_note }}</small>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro change_row(change, c, numbers) %}
+<li class="change change-{{ change.status }}">
+  <strong>{{ change.name }}</strong> <span class="badge badge-{{ change.status }}">{{ STATUS[change.status] }}</span>
+  {% for f in change.previous %}{{ prior(f, c.previous.number) }}{% endfor %}
+  {% for f in change.current %}
+  <div class="prior current"><small>v{{ c.previous.number + 1 }}, <a href="#flag-{{ numbers[f.id] }}">flag {{ numbers[f.id] }}</a>:</small>
+    {% if f.quote %}“{{ f.quote }}”{% elif f is missing %}<em>missing from the ad</em>{% else %}<em>visual issue</em>{% endif %}</div>
+  {% endfor %}
+</li>
+{% endmacro %}
+
+{% macro changes_tab(c, numbers, has_file) %}
+{% set prev = 'v' ~ c.previous.number %}
+<p><small><a href="{{ url_for('reviewer.review', sub_id=c.previous.submission_id, v=c.previous.number) }}">Open {{ prev }}</a> (read-only)</small></p>
+<h3 class="page-head">Text</h3>
+{% if c.diff is none %}
+<p class="notice">No text to compare: the AI didn't read one of the versions. Compare the original files.</p>
+{% elif not c.text_changed %}
+<p>The text is the same as {{ prev }}.</p>
+{% else %}
+{% if has_file %}<p><small class="warn">Compared from AI transcriptions. Check them against the original files.</small></p>{% endif %}
+<div class="ad-text diff">{{ c.diff }}</div>
+{% endif %}
+
+<h3 class="page-head">Flags, matched by rule</h3>
+<p><small>{{ summary(c) }}</small></p>
+{% if c.flags.current_checked and c.flags.previous_checked %}
+  {% for status, title in [('new', 'New'), ('still', 'Still flagged'), ('gone', 'No longer flagged')] %}
+  {% set items = c.flags.of(status) %}
+  {% if items %}
+  <h4 class="change-head">{{ title }}</h4>
+  <ul class="changes">{% for change in items %}{{ change_row(change, c, numbers) }}{% endfor %}</ul>
+  {% endif %}
+  {% endfor %}
+{% elif c.flags.changes %}
+  <ul class="changes">{% for change in c.flags.changes %}{{ change_row(change, c, numbers) }}{% endfor %}</ul>
+{% endif %}
+{% endmacro %}

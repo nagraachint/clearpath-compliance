@@ -163,3 +163,20 @@ p[aria-busy="true"] { white-space: normal; }
   .ad-column, .flag-list { overflow: visible; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Version comparison */
+.diff { white-space: pre-wrap; }
+.diff ins { background: #d9f5dd; text-decoration: none; }
+.diff del { background: #fde2e2; color: #8a1c1c; }
+.change-head { font-size: 0.95rem; margin: 0.75rem 0 0.25rem; }
+.changes { padding-left: 0; }
+.changes li.change { list-style: none; margin-bottom: 0.6rem; }
+.prior { margin-top: 0.35rem; padding: 0.35rem 0.6rem; border-left: 3px solid #ccd; background: #f7f8fa; font-size: 0.9rem; }
+.prior.current { border-left-color: var(--pico-primary); }
+.change-badge { float: right; margin-left: 0.5rem; }
+.badge-new { background: #fdecec; color: #8a1c1c; }
+.badge-still { background: #fff4d6; color: #6b4e00; }
+.badge-gone { background: #d9f5dd; color: #1d5c2a; }
+.badge-not_checked, .badge-not_compared { background: #eee; color: #444; }
+.caught p { margin-bottom: 0.4rem; }
+.gone summary { font-weight: 600; }
