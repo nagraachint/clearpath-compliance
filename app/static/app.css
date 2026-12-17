@@ -125,6 +125,8 @@ p[aria-busy="true"] { white-space: normal; }
 .flag-list blockquote { margin: 0.5rem 0; padding: 0.25rem 0.75rem; }
 .decide textarea { min-height: 2.4rem; margin-bottom: 0; }
 .decide textarea:focus { min-height: 4.5rem; }
+.note-hint:empty { display: none; }
+.note-hint { display: block; margin-top: 0.25rem; }
 .decision-panel { flex: none; padding-top: 0.5rem; border-top: 1px solid #ddd; }
 .decision-panel textarea { margin-bottom: 0.5rem; }
 .decision-status { margin-bottom: 0.5rem; }

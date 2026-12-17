@@ -9,7 +9,7 @@ from sqlalchemy import update
 from app import workflow
 from app.checker import ai, pipeline
 from app.checker.ai import AIResult
-from app.models import Check, Event, Flag, Review, Submission, now
+from app.models import Check, Event, Flag, Review, Submission, User, now
 from app.reviewer import highlight, throughput
 from app.workflow import WorkflowError, add_version, create_submission, decide, decide_flag, submit
 
@@ -177,15 +177,40 @@ def test_reclassifying_a_real_issue_needs_a_note(client, login, users, session, 
         decide_flag(flag, users.priya, "not_an_issue", "")
 
 
-def test_overturning_a_real_issue_needs_a_new_note(users, session, ad):
+def test_overturning_works_when_the_note_is_typed_before_the_click(users, session, ad):
     sub = ad()
     [flag] = flags_of(sub)
-    decide_flag(flag, users.priya, "real_issue", "Clear promise.")
-    with pytest.raises(WorkflowError, match="Say in the note"):  # the autosave resends the old note
-        decide_flag(flag, users.priya, "not_an_issue", "Clear promise.")
-    decide_flag(flag, users.priya, "not_an_issue", "Legal confirmed the claim.")
+    decide_flag(flag, users.priya, "real_issue", "Clear promise.", shown="")
+    decide_flag(flag, users.priya, "real_issue", "Legal confirmed the claim.", shown="real_issue")  # types first
+    decide_flag(flag, users.priya, "not_an_issue", "Legal confirmed the claim.", shown="real_issue")  # then clicks
     session.refresh(flag)
     assert (flag.reviewer_decision, flag.reviewer_note) == ("not_an_issue", "Legal confirmed the claim.")
+
+
+def test_note_autosaves_fold_into_one_history_row_but_calls_dont(users, session, ad):
+    sub = ad()
+    [flag] = flags_of(sub)
+    decide_flag(flag, users.priya, "real_issue", None)
+    decide_flag(flag, users.priya, None, "Clear")
+    decide_flag(flag, users.priya, None, "Clear promise.")
+    decide_flag(flag, users.priya, "not_an_issue", "Legal confirmed it.")
+    decide_flag(flag, users.priya, None, "Legal confirmed it in writing.")
+    events = session.query(Event).filter_by(submission_id=sub.id, action="flag_decision").order_by(Event.created_at).all()
+    assert [(e.details["decision"], e.details["note"]) for e in events] == [
+        ("real_issue", "Clear promise."), ("not_an_issue", "Legal confirmed it in writing.")]
+    with pytest.raises(WorkflowError, match="Say in the note"):  # the real-issue call is still in the log
+        decide_flag(flag, users.priya, None, "")
+
+
+def test_another_reviewers_note_gets_its_own_history_row(users, session, ad):
+    sub = ad()
+    [flag] = flags_of(sub)
+    sam = User(email=f"sam-{uuid.uuid4().hex[:8]}@test.example", name="Sam Test", role="reviewer")
+    session.add(sam)
+    session.flush()
+    decide_flag(flag, users.priya, "not_an_issue", "Fine.")
+    decide_flag(flag, sam, None, "Fine, checked the terms.")
+    assert session.query(Event).filter_by(submission_id=sub.id, action="flag_decision").count() == 2
 
 
 def test_a_stale_page_cant_put_back_an_old_call(client, login, users, session, ad):
@@ -388,6 +413,32 @@ def test_a_failed_check_lists_the_rules_to_check_by_hand(client, login, users, a
     html = page(client, f"/review/{sub.id}")
     assert "AI check failed. Check the ad against the rules yourself." in html
     assert "Rules to check" in html and "The AI didn't check this ad." in html
+
+
+def test_an_older_version_opens_read_only_from_recently_decided(client, login, users, session, ad, queue_empty):
+    sub = ad("Two rounds")
+    decide(sub, users.priya, workflow.latest_submitted(sub).id, "changes_requested", "Remove the guarantee.")
+    v2 = add_version(sub, users.maya, text="Apply today. 7.99% APR.")
+    checked(session, users.maya, v2, "Apply today. 7.99% APR.", (), None)
+    submit(sub, users.maya)
+
+    login(users.priya)
+    queue = page(client, "/queue")
+    assert f'/review/{sub.id}?v=1"' in queue
+    old = page(client, f"/review/{sub.id}?v=1")
+    assert "Changes requested</strong> by Priya Test" in old and "Open v2" in old
+    assert 'id="decision-panel"' not in old and 'name="decision"' not in old
+    assert 'id="decision-panel"' in page(client, f"/review/{sub.id}")
+    assert client.get(f"/review/{sub.id}?v=9").status_code == 403
+
+
+def test_review_page_says_when_findings_were_dropped(client, login, users, session, ad):
+    sub = ad()
+    login(users.priya)
+    assert "couldn't back with a quote" not in page(client, f"/review/{sub.id}")
+    workflow.review_state(sub).check.dropped_flag_count = 2
+    session.commit()
+    assert "The AI raised 2 more findings it couldn't back with a quote" in page(client, f"/review/{sub.id}")
 
 
 def test_a_decided_ad_is_read_only(client, login, users, ad):

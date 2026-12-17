@@ -9,7 +9,7 @@
   <p>{{ sub.product | label }} · {{ sub.channel | label }}{% if sub.affiliate_partner %} · {{ sub.affiliate_partner }}{% endif %}
     · v{{ version.number }}{% if version.number > 1 %}, resubmitted{% endif %}
     · {{ sub.author.name }}
-    · {% if deciding %}waiting {{ version.submitted_at | since }}{% else %}<span class="status status-{{ sub.status }}">{{ sub.status | label }}</span>{% endif %}
+    · {% if deciding %}waiting {{ version.submitted_at | since }}{% elif version.id != current.id %}older version · <a href="{{ url_for('reviewer.review', sub_id=sub.id) }}">Open v{{ current.number }}</a>{% else %}<span class="status status-{{ sub.status }}">{{ sub.status | label }}</span>{% endif %}
     · <a href="{{ url_for('marketer.history', sub_id=sub.id) }}">History</a></p>
 </hgroup>
 
@@ -17,6 +17,9 @@
 <p class="notice error">AI check failed. {{ 'Review the original file manually.' if has_file else 'Check the ad against the rules yourself.' }}</p>
 {% elif check.legibility == 'partly_illegible' %}
 <p class="notice">Parts of this file were hard to read. Check the original.</p>
+{% endif %}
+{% if state.checked and check.dropped_flag_count %}
+<p class="notice">The AI raised {{ check.dropped_flag_count }} more {{ 'finding' if check.dropped_flag_count == 1 else 'findings' }} it couldn't back with a quote from the ad, so {{ 'it was' if check.dropped_flag_count == 1 else 'they were' }} left out. Read the whole ad, not just the flags.</p>
 {% endif %}
 {% if asked and asked.comment %}
 <p class="notice">You asked: “{{ asked.comment }}”</p>
@@ -81,7 +84,8 @@
       {% if deciding %}
       <form class="decide" data-save autocomplete="off"
         hx-post="{{ url_for('reviewer.flag_decision', flag_id=flag.id) }}"
-        hx-trigger="change, input delay:800ms from:find textarea" hx-target="#saved-{{ flag.id }}">
+        hx-trigger="change, input delay:800ms from:find textarea" hx-target="#saved-{{ flag.id }}"
+        data-overturn-hint="Say in the note why this isn't an issue. It was marked a real issue.">
         <div class="choices" role="radiogroup" aria-label="Your call on flag {{ n }}">
           <label><input type="radio" name="decision" value="real_issue" {% if flag.reviewer_decision == 'real_issue' %}checked{% endif %}> Real issue</label>
           <label><input type="radio" name="decision" value="not_an_issue" {% if flag.reviewer_decision == 'not_an_issue' %}checked{% endif %}> Not an issue</label>
@@ -90,6 +94,7 @@
         <label>Why? <small>(optional, unless you're overturning a real issue)</small>
           <textarea name="note" rows="1" maxlength="2000">{{ flag.reviewer_note or '' }}</textarea>
         </label>
+        <small class="error note-hint" role="alert"></small>
       </form>
       {% elif flag.reviewer_decision %}
       <p class="reviewer-call"><strong>{{ flag.reviewer_decision | label }}</strong>{% if flag.reviewer_note %}: {{ flag.reviewer_note }}{% endif %}</p>

@@ -41,7 +41,15 @@ document.querySelectorAll("[data-save]").forEach((el) => { el.dataset.saved = va
 // A flag call is saved with the call the page last showed, so the server can refuse a stale page
 // (another reviewer changed the flag since). Kept out of the form so the snapshot above ignores it.
 const callOf = (form) => form.querySelector("input[name=decision]:checked")?.value ?? "";
-document.querySelectorAll("form.decide").forEach((f) => { f.dataset.shown = callOf(f); });
+const noteOf = (form) => form.querySelector("textarea[name=note]").value.trim();
+// noteAtReal: the note when the page started showing the flag as a real issue. Flipping it to
+// "not an issue" with that note still there would make the real-issue reason the overturn reason,
+// so that save waits until the reviewer writes why. Notes typed since then count, in either order.
+const track = (f) => { if (f.dataset.shown === "real_issue") f.dataset.noteAtReal ??= noteOf(f); else delete f.dataset.noteAtReal; };
+document.querySelectorAll("form.decide").forEach((f) => { f.dataset.shown = callOf(f); track(f); });
+const overturnHeld = (f) => f.dataset.shown === "real_issue" && callOf(f) === "not_an_issue"
+  && noteOf(f) === f.dataset.noteAtReal;
+const savedMark = (f) => f.querySelector("[id^=saved-]");
 document.addEventListener("htmx:configRequest", (e) => {
   if (e.detail.elt.matches("form.decide")) e.detail.parameters.shown = e.detail.elt.dataset.shown;
 });
@@ -49,8 +57,16 @@ document.addEventListener("htmx:configRequest", (e) => {
 document.addEventListener("htmx:beforeRequest", (e) => {
   const el = e.detail.elt;
   if (!el.matches("[data-save]")) return;
+  if (el.matches("form.decide") && overturnHeld(el)) {
+    e.preventDefault();
+    el.querySelector(".note-hint").textContent = el.dataset.overturnHint;
+    el.querySelector("textarea[name=note]").focus();
+    if (held) { held = null; showError(el.dataset.overturnHint); }
+    return;
+  }
   saving.add(el);
   el.dataset.sending = valueOf(el);
+  el.querySelector(".note-hint")?.replaceChildren();
 });
 
 document.addEventListener("htmx:afterRequest", (e) => {
@@ -59,10 +75,15 @@ document.addEventListener("htmx:afterRequest", (e) => {
   saving.delete(el);
   if (e.detail.successful) {
     el.dataset.saved = el.dataset.sending;
-    if (el.matches("form.decide")) el.dataset.shown = new URLSearchParams(el.dataset.sending).get("decision") ?? "";
+    if (el.matches("form.decide")) {
+      el.dataset.shown = new URLSearchParams(el.dataset.sending).get("decision") ?? "";
+      track(el);
+    }
     failed.delete(el);
   } else {
     failed.add(el);
+    // Don't leave an earlier "Saved" next to the error.
+    if (el.matches("form.decide")) savedMark(el).innerHTML = '<small class="error">Not saved</small>';
   }
   if (!held || saving.size) return;
   const panel = document.getElementById(held.panel);
@@ -92,6 +113,12 @@ document.addEventListener("submit", (e) => {
     e.preventDefault();
     e.stopImmediatePropagation();
     showError(panel.dataset.waitsForSaves);
+  } else if ([...document.querySelectorAll("form.decide")].some(overturnHeld)) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const form = [...document.querySelectorAll("form.decide")].find(overturnHeld);
+    showError(form.dataset.overturnHint);
+    form.querySelector("textarea[name=note]").focus();
   } else if (saving.size || unsaved().length) {
     e.preventDefault();
     e.stopImmediatePropagation();

@@ -243,8 +243,11 @@ class ReviewState:
         return None
 
 
-def review_state(sub):
+def review_state(sub, number=None):
+    """number picks an older submitted version, to look at; without it, the one to decide."""
     version = latest_submitted(sub)
+    if number is not None and version is not None and number != version.number:
+        version = next((v for v in sub.versions if v.number == number), None)
     if version is None:
         return None
     state = ReviewState(version)
@@ -273,13 +276,23 @@ def decide_flag(flag, user, decision, note, shown=None):
     # Every save posts the page's checked call, so without this a stale page would put back an old call.
     if shown is not None and shown != (flag.reviewer_decision or ""):
         raise WorkflowError(CALL_CHANGED, 409)
-    # The note says why it's not an issue: not empty, and not the note left from the real-issue call.
-    if decision == "not_an_issue" and was_real_issue(flag) and (
-            not note or (flag.reviewer_decision == "real_issue" and note == flag.reviewer_note)):
+    # A note left from the real-issue call is caught on the page, which holds that save until the
+    # reviewer writes why; here a note can't tell which call it explains, so it only has to exist.
+    if decision == "not_an_issue" and not note and was_real_issue(flag):
         raise WorkflowError(NEEDS_NOTE)
+    note_only = decision == flag.reviewer_decision
     flag.reviewer_decision, flag.reviewer_note = decision, note
     flag.reviewed_by, flag.reviewed_at = user.id, now()
-    _log(sub, user, "flag_decision", version, flag_id=str(flag.id), decision=decision, note=note)
+    details = dict(flag_id=str(flag.id), decision=decision, note=note)
+    last = db.session.scalars(db.select(Event).where(Event.submission_id == sub.id)
+                              .order_by(Event.created_at.desc()).limit(1)).first()
+    # Typing a note autosaves every pause: fold those into one history row. Only note edits fold,
+    # never a change of call: was_real_issue reads past calls from the log.
+    if note_only and last and last.action == "flag_decision" and last.actor_id == user.id and (
+            last.details.get("flag_id"), last.details.get("decision")) == (str(flag.id), decision):
+        last.details, last.created_at = details, now()
+    else:
+        _log(sub, user, "flag_decision", version, **details)
     db.session.commit()
 
 

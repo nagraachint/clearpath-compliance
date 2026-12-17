@@ -46,7 +46,7 @@
   <tbody>
   {% for r in decided %}
   <tr>
-    <td><a href="{{ url_for('reviewer.review', sub_id=r.version.submission_id) }}">{{ r.version.submission.title }}</a>
+    <td><a href="{{ url_for('reviewer.review', sub_id=r.version.submission_id, v=r.version.number) }}">{{ r.version.submission.title }}</a>
       <small>v{{ r.version.number }}</small></td>
     <td><span class="status status-{{ r.decision }}">{{ r.decision | label }}</span></td>
     <td>{{ r.reviewer.name }}</td>

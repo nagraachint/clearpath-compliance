@@ -85,9 +85,9 @@ def ad_pages(version, state):
     return out, marked
 
 
-def reviewable(sub_id):
+def reviewable(sub_id, number=None):
     sub = db.get_or_404(Submission, sub_id)
-    state = review_state(sub)
+    state = review_state(sub, number)
     if state is None:  # never submitted: reviewers don't see drafts in progress
         abort(403)
     return sub, state
@@ -101,7 +101,8 @@ def render_review(sub, state, comment="", error=None, status=200):
             db.select(Review).join(Version)
             .where(Version.submission_id == sub.id, Version.number == version.number - 1)
         ).first()
-    deciding = sub.status == "in_review"
+    current = workflow.latest_submitted(sub)
+    deciding = sub.status == "in_review" and version.id == current.id
     numbered = list(enumerate(state.flags, 1))  # missing elements sort last, so numbers run in order
     groups = [("Needs your call" if deciding else "Flags", [(n, f) for n, f in numbered if not is_missing(f)]),
               ("Missing from the ad", [(n, f) for n, f in numbered if is_missing(f)])]
@@ -109,14 +110,14 @@ def render_review(sub, state, comment="", error=None, status=200):
     return render_template(
         "reviewer/review.html", sub=sub, state=state, version=version, pages=pages, marked=marked, groups=groups,
         decision=db.session.scalars(db.select(Review).where(Review.version_id == version.id)).first(),
-        asked=asked, deciding=deciding, comment=comment, error=error,
+        asked=asked, deciding=deciding, current=current, comment=comment, error=error,
     ), status
 
 
 @bp.get("/review/<uuid:sub_id>")
 @require_role("reviewer")
 def review(sub_id):
-    return render_review(*reviewable(sub_id))
+    return render_review(*reviewable(sub_id, request.args.get("v", type=int)))
 
 
 @bp.post("/flags/<uuid:flag_id>/decision")
