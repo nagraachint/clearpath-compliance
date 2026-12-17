@@ -26,7 +26,7 @@
       </nav>
       {% endif %}
       <div class="topbar-end">
-        <span class="demo-banner" title="Demo: no real sign-in. Anyone with this link can see what you upload.">{{ icon('eye', 14) }}<span class="demo-short" aria-hidden="true">Demo</span><span class="demo-long">Demo: no real sign-in. Anyone with this link can see what you upload.</span></span>
+        <span class="demo-badge" title="This is a shared demo. Anyone with access can view uploaded content. Use fictional data only.">{{ icon('eye', 14) }}Shared demo<span class="visually-hidden">: anyone with access can view uploaded content. Use fictional data only.</span></span>
         {% if g.user %}
         <span class="identity">
           <span class="avatar avatar-{{ g.user.role }}" aria-hidden="true">{{ initials(g.user.name) }}</span>
