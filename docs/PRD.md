@@ -53,7 +53,7 @@ Two principles:
 6. The reviewer marks each flag a real issue or not, with an optional note. Then they approve, request changes with a comment, or reject. A flag marked a real issue blocks approval. After deciding, the next ad opens.
 7. If changes are requested, the marketer uploads v2, which is checked, and resubmits. The reviewer sees:
    - their earlier comment
-   - v1 and v2 side by side, with a word diff
+   - a word diff, with a link to open v1 (showing both files side by side was cut)
    - each flag marked **no longer flagged**, **still flagged** or **new**
 
    Flags are matched by rule: an APR flag on v1 but not v2 is "no longer flagged". If v2's check failed, it shows "not checked" instead.
@@ -108,7 +108,7 @@ If the AI check fails, the marketer sees an error and can retry. They can still 
    - a throughput strip: ads waiting, decided today, median time to decision, issues caught before submission
    - a review page: mark each flag a real issue or not; approve, request changes or reject. A real issue blocks approval. After deciding, the next ad opens.
 6. **Resubmit as v2, with what changed:**
-   - v1 and v2 side by side
+   - a link to open v1 (showing both files side by side was cut, cut order step 3)
    - a word diff
    - each flag marked no longer flagged, still flagged or new (matched by rule)
 7. **History** on every submission, including the rule and prompt versions used

@@ -41,6 +41,7 @@ Once the queue is empty, **Load fresh demo ads** adds a fresh copy of the queue 
 - A resubmission shows only what changed: the reviewer's own comment, the word diff and the flag comparison. The reviewer doesn't re-read the whole ad from scratch.
 - The review page fits one screen with the decision panel pinned. "Decide and open next" removes the trip back to the queue.
 - Code checks the mechanical rules (missing APR, NMLS ID, Equal Housing). Human attention goes to judgment calls.
+- Selecting text on the ad and clicking **Add to feedback** quotes it into the decision comment, so the marketer sees exactly what to change.
 - Every action is in the submission's history, including which model, prompt version and rule versions each check used. Nobody reconstructs a decision from email.
 
 None of this has been measured with real reviewers yet; see [Measuring success](#measuring-success).
@@ -170,6 +171,7 @@ python scripts/eval_checker.py
 - **Login is demo-only.** The sign-in page lists demo accounts instead of asking for credentials. Anyone with the link can use any of them and see what's uploaded, and every page's header carries a "Shared demo" badge saying so and asking for fictional data only. Roles and ownership are still enforced on the server for every route.
 - In place: CSRF on every POST, HttpOnly/Secure/SameSite session cookies, file type checks by magic bytes, size and page limits, a private bucket with short-lived signed links, a per-user hourly cap on AI checks, and no secrets in the repo.
 - Append-only history relies on the app. A database user with write access could alter it.
+- **Pages don't live-update.** Another person's changes show on refresh; only a running check polls. Review decisions lock the submission and re-check its state, so a stale page gets "Someone already decided this ad. Refresh to see it." instead of overwriting.
 - The eval is a 12-ad smoke test on the development set. There's no held-out set yet.
 
 ## Deliberate cuts
@@ -177,6 +179,7 @@ python scripts/eval_checker.py
 Cut to keep the core loop solid in the time available:
 
 - Reading a PDF's text layer (one transcription path for every file instead; see Architecture).
+- Showing v1 and v2 files side by side. "Changes from v1" has the word diff, the flag comparison and a link to v1.
 - Rules page, rule editing and an admin role. Rules are versioned in the database but edited in YAML.
 - Reviewer-added flags for phrases the AI missed, and reply threads on a flag.
 - Notifications, real SSO, affiliate logins, video and audio.
@@ -187,12 +190,13 @@ Cut to keep the core loop solid in the time available:
 In rough priority order:
 
 1. **Company SSO** in place of the demo login.
-2. **A held-out eval set** written before further prompt tuning, run automatically on every rule or prompt change.
-3. **Code rules even when the AI call fails**, for pasted text and text PDFs, plus reading the PDF text layer.
-4. **Reviewer-added flags**, which double as labeled misses for the eval.
-5. **Rule editing with second-admin approval**, and per-product approval steps such as legal sign-off for mortgages.
-6. **OCR cross-check of transcriptions**, with boxes drawn on the image where each flag is.
-7. **Background jobs and notifications** (email or Slack) once volume justifies them.
+2. **Claim an ad when a reviewer opens it**, so two reviewers don't work the same one. Today both can open it, and the second decision is refused.
+3. **A held-out eval set** written before further prompt tuning, run automatically on every rule or prompt change.
+4. **Code rules even when the AI call fails**, for pasted text and text PDFs, plus reading the PDF text layer.
+5. **Reviewer-added flags**, which double as labeled misses for the eval.
+6. **Rule editing with second-admin approval**, and per-product approval steps such as legal sign-off for mortgages.
+7. **OCR cross-check of transcriptions**, with boxes drawn on the image where each flag is.
+8. **Background jobs and notifications** (email or Slack) once volume justifies them.
 
 ## Measuring success
 
