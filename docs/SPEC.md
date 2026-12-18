@@ -228,7 +228,7 @@ draft ──submit──▶ in_review ──approve─────────�
   - A current version with no done check shows "Not checked", never "No longer flagged". A previous version with no done check shows "Not compared".
 - **Banner:** on a resubmission, "You asked: '<request-changes comment>'. 1 no longer flagged, 1 still flagged, 1 new."
 - **Text:** a word-level `difflib` diff after normalizing whitespace, so line-break noise between two transcriptions doesn't bury the real change.
-- **Side by side:** both files, through signed links.
+- **Side by side:** cut (cut order step 3). The tab links to v1's review page, read-only, which has its original file.
 - **"Caught before submission"** covers the drafts between the previous submission and this one, by `seq`. Its headline shows even when collapsed, e.g. "2 drafts, 3 issues caught, 2 no longer flagged, 1 explained". Injection flags always show at the top.
 
 ## Pages and UX
@@ -247,7 +247,7 @@ draft ──submit──▶ in_review ──approve─────────�
 
 Every page's header has a "Switch user" link and a compact "Shared demo" badge. Both upload forms (new submission and new version) show "This is a shared demo. Anyone with access can view uploaded content. Use fictional data only." The login page is titled "Explore ClearPath" and says "Choose a demo account to explore the review workflow."
 
-**Throughput strip** (top of the queue, from `reviews`, `versions` and `flags`): ads waiting, decided today, median time from submit to decision over the last 7 days, and issues caught before submission over the last 7 days. Seeded numbers are labeled as demo data.
+**Throughput strip** (top of the queue, from `reviews`, `versions` and `flags`): ads waiting, decided today, median time from submit to decision over the last 7 days, and draft findings before submission over the last 7 days (each flag on a draft counted once). Seeded numbers are labeled as demo data.
 
 **Marketer workspace, top to bottom:**
 1. Reviewer feedback, if there is any.
@@ -274,6 +274,7 @@ A rejected submission is read-only, with a pointer to start a new one. Marketers
      - A decision waits for any flag call still saving, like the marketer's Submit.
      - After a decision, the next ad in the queue opens ("Decide and open next"); the queue link stays in the header.
      - Reject asks first: "Reject this ad? This is final: the marketer can't resubmit it."
+     - Selecting text in the ad offers "Add to feedback", which quotes it into the comment box.
 5. **Clean ad:** "The AI found no issues. Read the ad before approving."
 
 **Empty queue:** "Nothing waiting for review." with a "Load fresh demo ads" button.
@@ -336,7 +337,7 @@ A rejected submission is read-only, with a pointer to start a new one. Marketers
 - **Environment variables:** `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `ANTHROPIC_API_KEY`, `SECRET_KEY`, `CHECKS_PER_USER_PER_HOUR` (default 30), `CLAUDE_MODEL` (default `claude-sonnet-5-5`). `build_sha` comes from Render's `RENDER_GIT_COMMIT`.
 - **Render:**
   - the gthread gunicorn command above
-  - `flask db upgrade` as the **pre-deploy command**
+  - `flask db upgrade && flask seed` as the **pre-deploy command** (plain `flask seed` only adds users and changed rule versions)
   - deploys from GitHub `main`
 - **Supabase:**
   - the **session-mode** pooler URL (port 5432) with psycopg 3 and `pool_pre_ping=True`
